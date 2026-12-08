@@ -1,0 +1,450 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { requireAuth } from '@/lib/auth';
+import { toE164 } from '@/lib/format';
+import { createUser, setPassword } from '@/lib/auth-admin';
+import type { Role } from '@/lib/types';
+
+export type ActionResult = { ok: boolean; error?: string; id?: string };
+
+function fail(e: unknown): ActionResult {
+  const raw = e instanceof Error ? e.message : String(e);
+  let message = raw;
+  if (/row-level security|permission denied|violates row-level/i.test(raw)) {
+    message = 'مش مسموح لك تعمل الحركة دي.';
+  } else if (/duplicate key/i.test(raw)) {
+    message = 'الرقم مستخدم بالفعل، جرّب رقم تاني.';
+  }
+  return { ok: false, error: message };
+}
+
+function done(paths: string[], id?: string): ActionResult {
+  for (const p of paths) revalidatePath(p);
+  return { ok: true, id };
+}
+
+/** Writes that must land as one unit go through the Postgres functions in
+ *  supabase/migrations/0003_write_functions.sql. */
+const JSONB_FNS = new Set([
+  'save_sale_invoice', 'save_purchase_invoice', 'save_transfer', 'save_van_day', 'save_quote',
+]);
+
+async function rpc(fn: string, payload: Record<string, unknown>) {
+  const auth = await requireAuth();
+  const body = JSONB_FNS.has(fn) ? { p: payload } : payload;
+  const { data, error } = await auth.db.rpc(fn, body);
+  if (error) throw new Error(error.message);
+  return data as string | null;
+}
+
+// ------------------------------------------------------------------ sales
+export async function saveSale(payload: Record<string, unknown>): Promise<ActionResult> {
+  try {
+    const id = await rpc('save_sale_invoice', payload);
+    return done(['/sales', '/home', '/day', '/customers', '/credit', '/stock', '/vans', '/orders'], id ?? undefined);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function setInvoiceStatus(id: string, status: 'new' | 'out' | 'delivered'): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.from('invoices').update({ status }).eq('id', id);
+    if (error) throw new Error(error.message);
+    return done(['/sales', '/home', '/day', '/vans']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function setInvoiceCancelled(id: string, cancelled: boolean): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.from('invoices').update({ status: cancelled ? 'cancelled' : 'new' }).eq('id', id);
+    if (error) throw new Error(error.message);
+    return done(['/sales', '/home', '/day', '/customers', '/credit', '/stock', '/vans', '/suppliers']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteInvoice(id: string): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    if (auth.profile.role !== 'owner') throw new Error('الحذف للمالك بس.');
+    const { error } = await auth.db.from('invoices').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return done(['/sales', '/home', '/day', '/customers', '/credit', '/stock', '/suppliers']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function savePurchase(payload: Record<string, unknown>): Promise<ActionResult> {
+  try {
+    const id = await rpc('save_purchase_invoice', payload);
+    return done(['/suppliers', '/stock', '/home', '/day', '/products'], id ?? undefined);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// --------------------------------------------------------------- payments
+export async function savePayment(payload: {
+  party_id: string;
+  date: string;
+  amount: number;
+  method: string;
+  van_id?: string | null;
+  invoice_id?: string | null;
+  note?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.from('payments').insert({
+      party_id: payload.party_id,
+      date: payload.date,
+      amount: payload.amount,
+      method: payload.method,
+      van_id: payload.van_id ?? null,
+      invoice_id: payload.invoice_id ?? null,
+      note: payload.note ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return done(['/customers', `/customers/${payload.party_id}`, '/credit', '/home', '/day', '/suppliers', '/vans']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deletePayment(id: string): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.from('payments').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return done(['/customers', '/credit', '/home', '/day', '/suppliers']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ---------------------------------------------------------------- parties
+export async function saveParty(payload: Record<string, unknown>): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const row: Record<string, unknown> = {
+      name: payload.name,
+      shop: payload.shop || null,
+      activity: payload.activity || null,
+      phone: payload.phone ? toE164(String(payload.phone)) : null,
+      phone2: payload.phone2 ? toE164(String(payload.phone2)) : null,
+      area: payload.area || null,
+      address: payload.address || null,
+      landmark: payload.landmark || null,
+      map_url: payload.map_url || null,
+      note: payload.note || null,
+      type: payload.type || 'customer',
+    };
+    if (auth.profile.role === 'owner' || auth.profile.role === 'accountant') {
+      row.credit_allowed = Boolean(payload.credit_allowed);
+      row.credit_limit = Number(payload.credit_limit ?? 0);
+      row.credit_days = Number(payload.credit_days ?? 0);
+    }
+    const id = payload.id as string | undefined;
+    if (id) {
+      const { error } = await auth.db.from('parties').update(row).eq('id', id);
+      if (error) throw new Error(error.message);
+      return done(['/customers', `/customers/${id}`, '/credit', '/suppliers'], id);
+    }
+    const { data, error } = await auth.db.from('parties').insert(row).select('id').single();
+    if (error) throw new Error(error.message);
+    return done(['/customers', '/credit', '/suppliers'], data?.id);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function setPartyActive(id: string, active: boolean): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.from('parties').update({ active }).eq('id', id);
+    if (error) throw new Error(error.message);
+    return done(['/customers', `/customers/${id}`]);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// --------------------------------------------------------------- expenses
+export async function saveExpense(payload: {
+  id?: string;
+  date: string;
+  category: string;
+  amount: number;
+  van_id?: string | null;
+  note?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const row = {
+      date: payload.date,
+      category: payload.category,
+      amount: payload.amount,
+      van_id: payload.van_id ?? null,
+      note: payload.note ?? null,
+    };
+    const res = payload.id
+      ? await auth.db.from('expenses').update(row).eq('id', payload.id)
+      : await auth.db.from('expenses').insert(row);
+    if (res.error) throw new Error(res.error.message);
+    return done(['/expenses', '/home', '/day', '/vans']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteExpense(id: string): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.from('expenses').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return done(['/expenses', '/home', '/day', '/vans']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ------------------------------------------------------------------- vans
+export async function saveTransfer(payload: Record<string, unknown>): Promise<ActionResult> {
+  try {
+    const id = await rpc('save_transfer', payload);
+    return done(['/vans', '/stock', '/day'], id ?? undefined);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveVanDay(payload: Record<string, unknown>): Promise<ActionResult> {
+  try {
+    await rpc('save_van_day', payload);
+    return done(['/vans', '/day']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveVanLog(payload: {
+  id?: string;
+  van_id: string;
+  date: string;
+  time: string;
+  kind: string;
+  party_id?: string | null;
+  place?: string | null;
+  note?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const row = {
+      van_id: payload.van_id,
+      date: payload.date,
+      time: payload.time,
+      kind: payload.kind,
+      party_id: payload.party_id || null,
+      place: payload.place || null,
+      note: payload.note || null,
+    };
+    const res = payload.id
+      ? await auth.db.from('van_log').update(row).eq('id', payload.id)
+      : await auth.db.from('van_log').insert(row);
+    if (res.error) throw new Error(res.error.message);
+    return done(['/vans', '/day']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteVanLog(id: string): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.from('van_log').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return done(['/vans', '/day']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Stock count: writes the difference as an adjustment (rules §3). */
+export async function saveCount(payload: {
+  kind: 'product' | 'pack';
+  product_id?: string | null;
+  packaging_id?: string | null;
+  van_id?: string | null;
+  delta: number;
+  note?: string;
+  date: string;
+}): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    if (!payload.delta) return { ok: true };
+    const { error } = await auth.db.from('adjustments').insert({
+      kind: payload.kind,
+      product_id: payload.product_id ?? null,
+      packaging_id: payload.packaging_id ?? null,
+      van_id: payload.van_id ?? null,
+      delta: payload.delta,
+      note: payload.note || 'جرد',
+      date: payload.date,
+    });
+    if (error) throw new Error(error.message);
+    return done(['/stock', '/vans', '/home', '/day']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// --------------------------------------------------------------- products
+export async function saveProduct(payload: Record<string, unknown>): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const id = payload.id as string | undefined;
+    const row: Record<string, unknown> = {
+      name: payload.name,
+      group: payload.group || 'lamp',
+      per_carton: Number(payload.per_carton || 1),
+      factory_price: Number(payload.factory_price || 0),
+      box_id: payload.box_id || null,
+      carton_id: payload.carton_id || null,
+      min_stock: Number(payload.min_stock || 0),
+      in_store: Boolean(payload.in_store),
+      active: payload.active === undefined ? true : Boolean(payload.active),
+    };
+    if (payload.wholesale_price !== undefined) {
+      row.wholesale_price = Number(payload.wholesale_price || 0);
+      // A price typed by hand in the app is a confirmed price.
+      row.wholesale_price_confirmed = true;
+    }
+    if (id) {
+      const { error } = await auth.db.from('products').update(row).eq('id', id);
+      if (error) throw new Error(error.message);
+      return done(['/products', '/stock', '/store', '/sales'], id);
+    }
+    const { data, error } = await auth.db.from('products').insert({ ...row, id: payload.code, code: payload.code }).select('id').single();
+    if (error) throw new Error(error.message);
+    return done(['/products', '/stock'], data?.id);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function savePackaging(payload: Record<string, unknown>): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const id = payload.id as string | undefined;
+    const row: Record<string, unknown> = {
+      name: payload.name,
+      kind: payload.kind || 'box',
+      price: Number(payload.price || 0),
+      min_stock: Number(payload.min_stock || 0),
+    };
+    if (id) {
+      const { error } = await auth.db.from('packaging').update(row).eq('id', id);
+      if (error) throw new Error(error.message);
+      return done(['/products', '/stock', '/suppliers'], id);
+    }
+    const { data, error } = await auth.db
+      .from('packaging')
+      .insert({ ...row, id: payload.code, code: payload.code })
+      .select('id')
+      .single();
+    if (error) throw new Error(error.message);
+    return done(['/products', '/stock'], data?.id);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ----------------------------------------------------------------- orders
+export async function setOrderStatus(id: string, status: 'new' | 'converted' | 'cancelled'): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.from('store_orders').update({ status }).eq('id', id);
+    if (error) throw new Error(error.message);
+    return done(['/orders', '/home']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ----------------------------------------------------------------- quotes
+export async function saveQuote(payload: Record<string, unknown>): Promise<ActionResult> {
+  try {
+    const id = await rpc('save_quote', payload);
+    return done(['/quote'], id ?? undefined);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// --------------------------------------------------------------- settings
+export async function saveCompany(value: { phone: string; address: string; terms: string }): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.from('settings').upsert({ key: 'company', value });
+    if (error) throw new Error(error.message);
+    return done(['/quote', '/sales']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ------------------------------------------------------------------ users
+export async function adminCreateUser(payload: {
+  phone: string;
+  password: string;
+  full_name: string;
+  role: Role;
+  van_id: string | null;
+}): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const id = await createUser(auth, { ...payload, phone: toE164(payload.phone) });
+    return done(['/users'], id);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function adminSetPassword(payload: { id: string; phone: string; password: string }): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    await setPassword(auth, payload.id, payload.phone, payload.password);
+    return done(['/users']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function adminUpdateProfile(payload: {
+  id: string;
+  full_name: string;
+  role: Role;
+  van_id: string | null;
+  active: boolean;
+}): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    if (auth.profile.role !== 'owner') throw new Error('المالك بس اللي يعدّل المستخدمين.');
+    const { error } = await auth.db
+      .from('profiles')
+      .update({ full_name: payload.full_name, role: payload.role, van_id: payload.van_id, active: payload.active })
+      .eq('id', payload.id);
+    if (error) throw new Error(error.message);
+    return done(['/users']);
+  } catch (e) {
+    return fail(e);
+  }
+}

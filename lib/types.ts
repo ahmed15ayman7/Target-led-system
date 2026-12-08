@@ -1,0 +1,161 @@
+import type { Db } from '@/lib/supabase/data';
+
+export type Role = 'owner' | 'accountant' | 'warehouse' | 'driver';
+
+export type Profile = {
+  id: string;
+  full_name: string;
+  phone: string;
+  role: Role;
+  van_id: string | null;
+  active: boolean;
+};
+
+export type Auth = {
+  /** The user's access token; every query is made with it so RLS applies. */
+  jwt: string;
+  profile: Profile;
+  db: Db;
+};
+
+export type Van = {
+  id: string;
+  name: string;
+  plate: string | null;
+  driver_name: string | null;
+  phone: string | null;
+  active: boolean;
+};
+
+export type Product = {
+  id: string;
+  code: string;
+  name: string;
+  group: 'lamp' | 'panel' | 'other';
+  per_carton: number;
+  factory_price: number;
+  wholesale_price: number;
+  box_id: string | null;
+  carton_id: string | null;
+  opening_qty: number;
+  min_stock: number;
+  in_store: boolean;
+  active: boolean;
+  image_url: string | null;
+  /** false = the wholesale price is still a proposal (see 0005) */
+  wholesale_price_confirmed?: boolean;
+};
+
+export type Packaging = {
+  id: string;
+  code: string;
+  name: string;
+  kind: 'box' | 'carton' | 'other';
+  price: number;
+  opening_qty: number;
+  min_stock: number;
+};
+
+export type Party = {
+  id: string;
+  type: 'customer' | 'factory' | 'supplier';
+  name: string;
+  shop: string | null;
+  activity: string | null;
+  phone: string | null;
+  phone2: string | null;
+  area: string | null;
+  address: string | null;
+  landmark: string | null;
+  map_url: string | null;
+  credit_allowed: boolean;
+  credit_limit: number;
+  credit_days: number;
+  opening_balance: number;
+  note: string | null;
+  active: boolean;
+};
+
+export type InvoiceRow = {
+  id: string;
+  type: 'sale' | 'factory' | 'pack';
+  no: string;
+  date: string;
+  party_id: string;
+  van_id: string | null;
+  pay_type: 'cash' | 'credit';
+  due_date: string | null;
+  discount: number;
+  status: 'new' | 'out' | 'delivered' | 'cancelled';
+  driver: string | null;
+  note: string | null;
+  order_id: string | null;
+  /** false = goods not yet accepted as received; the invoice moves no stock */
+  received_confirmed?: boolean;
+  created_at: string;
+};
+
+export type InvoiceLine = {
+  id: string;
+  invoice_id: string;
+  product_id: string | null;
+  packaging_id: string | null;
+  name: string;
+  cartons: number;
+  qty: number;
+  price: number;
+  total: number;
+};
+
+export type Payment = {
+  id: string;
+  party_id: string;
+  date: string;
+  amount: number;
+  method: string;
+  van_id: string | null;
+  invoice_id: string | null;
+  note: string | null;
+};
+
+export type Expense = {
+  id: string;
+  date: string;
+  category: string;
+  amount: number;
+  van_id: string | null;
+  note: string | null;
+};
+
+export type StoreOrder = {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  area: string | null;
+  note: string | null;
+  lines: { ref: string; cartons: number }[];
+  status: 'new' | 'converted' | 'cancelled';
+  invoice_id: string | null;
+  created_at: string;
+};
+
+export type VanLog = {
+  id: string;
+  van_id: string;
+  date: string;
+  time: string;
+  kind: string;
+  party_id: string | null;
+  place: string | null;
+  note: string | null;
+};
+
+export type VanDay = {
+  van_id: string;
+  date: string;
+  driver_name: string | null;
+  odo_start: number | null;
+  odo_end: number | null;
+  cash_handed: number | null;
+  note: string | null;
+};

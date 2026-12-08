@@ -1,6 +1,17 @@
 -- Seed data from the real documents:
 --   factory invoice (م/ علاء) 10/11/2026 → F-0001, packaging invoice (مروان باك) 14/9/2026 → K-0001
--- wholesale_price is 0 here: export the prices typed into the prototype before going live.
+--
+-- Two owner corrections are carried here (they are data, not schema):
+--   1. Pieces per carton for the 20 W and 35 W lamps are 50 and 30 (box print),
+--      not the 20 that the factory invoice happens to imply. See 0002.
+--   2. F-0001 is disputed: the goods were not all received and the real received
+--      quantities are still coming, so that invoice is seeded with
+--      received_confirmed = false and contributes nothing to stock. Filling in
+--      invoice_lines.received_qty and flipping that flag is the data update that
+--      loads the real receipt (see 0005).
+--   3. The wholesale prices below are the numbers typed into the prototype. They
+--      are NOT agreed prices: wholesale_price_confirmed = false keeps the UI from
+--      presenting them as such. Flipping the flag is the one-line confirmation.
 begin;
 
 insert into public.packaging (id, code, name, kind, price, opening_qty, min_stock) values
@@ -26,37 +37,37 @@ insert into public.packaging (id, code, name, kind, price, opening_qty, min_stoc
   ('k20', 'k20', 'كرتونة بلفونيرة 20 وات دوبلكس + سلوفان', 'carton', 26.55, 0, 10),
   ('k21', 'k21', 'طقم زنكات علبة وكرتونة', 'other', 1150, 0, 0);
 
-insert into public.products (id, code, name, "group", per_carton, factory_price, wholesale_price, box_id, carton_id, opening_qty, min_stock, in_store, active) values
-  ('p01', 'p01', 'لمبة كاسة 7 وات أبيض', 'lamp', 100, 12.5, 0, 'k01', 'k11', 0, 200, true, true),
-  ('p02', 'p02', 'لمبة كاسة 7 وات ورم', 'lamp', 100, 12.5, 0, 'k01', 'k11', 0, 200, true, true),
-  ('p03', 'p03', 'لمبة كاسة 7 وات 3 حركة', 'lamp', 100, 17, 0, 'k01', 'k11', 0, 200, true, true),
-  ('p04', 'p04', 'لمبة 9 وات أبيض', 'lamp', 50, 17, 0, 'k03', 'k13', 0, 100, true, true),
-  ('p05', 'p05', 'لمبة 12 وات أبيض', 'lamp', 50, 19.5, 0, 'k04', 'k14', 0, 100, true, true),
-  ('p06', 'p06', 'لمبة 20 وات أبيض', 'lamp', 20, 29, 0, 'k07', 'k17', 0, 40, true, true),
-  ('p07', 'p07', 'لمبة 35 وات أبيض', 'lamp', 20, 45, 0, 'k05', 'k15', 0, 40, true, true),
-  ('p08', 'p08', 'لمبة 50 وات أبيض', 'lamp', 12, 55, 0, 'k06', 'k16', 0, 24, true, true),
-  ('p09', 'p09', 'بلفونيرة 10+10', 'panel', 50, 31, 0, null, null, 0, 100, true, true),
-  ('p10', 'p10', 'بلفونيرة 40 وات داخل بلاستيك أبيض', 'panel', 14, 77, 0, 'k08', 'k18', 0, 28, true, true),
-  ('p11', 'p11', 'بلفونيرة 40 وات خارج بلاستيك أبيض', 'panel', 14, 77, 0, 'k08', 'k18', 0, 28, true, true),
-  ('p12', 'p12', 'بلفونيرة 40 وات خارج بلاستيك 3 حركة', 'panel', 14, 108, 0, 'k08', 'k18', 0, 28, true, true),
-  ('p13', 'p13', 'بلفونيرة 40 وات داخل بلاستيك 3 حركة', 'panel', 14, 108, 0, 'k08', 'k18', 0, 28, true, true),
-  ('p14', 'p14', 'بلفونيرة 20 وات خارج معدن أبيض', 'panel', 20, 60, 0, 'k10', 'k20', 0, 40, true, true),
-  ('p15', 'p15', 'بلفونيرة 20 وات خارج معدن 3 حركة', 'panel', 20, 65, 0, 'k10', 'k20', 0, 40, true, true),
-  ('p16', 'p16', 'بلفونيرة 30 وات خارج معدن أبيض', 'panel', 15, 78, 0, 'k09', 'k19', 0, 30, true, true),
-  ('p17', 'p17', 'بلفونيرة 30 وات خارج معدن 3 حركة', 'panel', 15, 85, 0, 'k09', 'k19', 0, 30, true, true),
-  ('p18', 'p18', 'بلفونيرة 40 وات خارج معدن أبيض', 'panel', 14, 95, 0, 'k08', 'k18', 0, 28, true, true),
-  ('p19', 'p19', 'زجاجي', 'other', 50, 26, 0, null, null, 0, 100, true, true),
-  ('p20', 'p20', 'بلفونيرة 40 وات داخل معدن أبيض', 'panel', 14, 85, 0, 'k08', 'k18', 0, 28, true, true),
-  ('p21', 'p21', 'بلفونيرة 40 وات خارج معدن 3 حركة', 'panel', 14, 120, 0, 'k08', 'k18', 0, 28, true, true),
-  ('p22', 'p22', 'بلفونيرة 40 وات داخل معدن 3 حركة', 'panel', 14, 115, 0, 'k08', 'k18', 0, 28, true, true);
+insert into public.products (id, code, name, "group", per_carton, factory_price, wholesale_price, wholesale_price_confirmed, box_id, carton_id, opening_qty, min_stock, in_store, active) values
+  ('p01', 'p01', 'لمبة كاسة 7 وات أبيض', 'lamp', 100, 12.5, 15.5, false, 'k01', 'k11', 0, 200, true, true),
+  ('p02', 'p02', 'لمبة كاسة 7 وات ورم', 'lamp', 100, 12.5, 15.5, false, 'k01', 'k11', 0, 200, true, true),
+  ('p03', 'p03', 'لمبة كاسة 7 وات 3 حركة', 'lamp', 100, 17, 21, false, 'k01', 'k11', 0, 200, true, true),
+  ('p04', 'p04', 'لمبة 9 وات أبيض', 'lamp', 50, 17, 21, false, 'k03', 'k13', 0, 100, true, true),
+  ('p05', 'p05', 'لمبة 12 وات أبيض', 'lamp', 50, 19.5, 24.5, false, 'k04', 'k14', 0, 100, true, true),
+  ('p06', 'p06', 'لمبة 20 وات أبيض', 'lamp', 50, 29, 36, false, 'k07', 'k17', 0, 40, true, true),
+  ('p07', 'p07', 'لمبة 35 وات أبيض', 'lamp', 30, 45, 56, false, 'k05', 'k15', 0, 40, true, true),
+  ('p08', 'p08', 'لمبة 50 وات أبيض', 'lamp', 12, 55, 69, false, 'k06', 'k16', 0, 24, true, true),
+  ('p09', 'p09', 'بلفونيرة 10+10', 'panel', 50, 31, 39, false, null, null, 0, 100, true, true),
+  ('p10', 'p10', 'بلفونيرة 40 وات داخل بلاستيك أبيض', 'panel', 14, 77, 96, false, 'k08', 'k18', 0, 28, true, true),
+  ('p11', 'p11', 'بلفونيرة 40 وات خارج بلاستيك أبيض', 'panel', 14, 77, 96, false, 'k08', 'k18', 0, 28, true, true),
+  ('p12', 'p12', 'بلفونيرة 40 وات خارج بلاستيك 3 حركة', 'panel', 14, 108, 135, false, 'k08', 'k18', 0, 28, true, true),
+  ('p13', 'p13', 'بلفونيرة 40 وات داخل بلاستيك 3 حركة', 'panel', 14, 108, 135, false, 'k08', 'k18', 0, 28, true, true),
+  ('p14', 'p14', 'بلفونيرة 20 وات خارج معدن أبيض', 'panel', 20, 60, 75, false, 'k10', 'k20', 0, 40, true, true),
+  ('p15', 'p15', 'بلفونيرة 20 وات خارج معدن 3 حركة', 'panel', 20, 65, 81, false, 'k10', 'k20', 0, 40, true, true),
+  ('p16', 'p16', 'بلفونيرة 30 وات خارج معدن أبيض', 'panel', 15, 78, 97.5, false, 'k09', 'k19', 0, 30, true, true),
+  ('p17', 'p17', 'بلفونيرة 30 وات خارج معدن 3 حركة', 'panel', 15, 85, 106, false, 'k09', 'k19', 0, 30, true, true),
+  ('p18', 'p18', 'بلفونيرة 40 وات خارج معدن أبيض', 'panel', 14, 95, 119, false, 'k08', 'k18', 0, 28, true, true),
+  ('p19', 'p19', 'زجاجي', 'other', 50, 26, 32.5, false, null, null, 0, 100, true, true),
+  ('p20', 'p20', 'بلفونيرة 40 وات داخل معدن أبيض', 'panel', 14, 85, 106, false, 'k08', 'k18', 0, 28, true, true),
+  ('p21', 'p21', 'بلفونيرة 40 وات خارج معدن 3 حركة', 'panel', 14, 120, 150, false, 'k08', 'k18', 0, 28, true, true),
+  ('p22', 'p22', 'بلفونيرة 40 وات داخل معدن 3 حركة', 'panel', 14, 115, 144, false, 'k08', 'k18', 0, 28, true, true);
 
 insert into public.parties (id, type, name, opening_balance) values
   ('00000000-0000-4000-8000-000000000001', 'factory', 'المصنع · م/ علاء', 0),
   ('00000000-0000-4000-8000-000000000002', 'supplier', 'مروان باك (علب وكراتين)', 0);
 
-insert into public.invoices (id, type, no, date, party_id, status, note) values
-  ('00000000-0000-4000-8000-0000000000f1', 'factory', 'F-0001', '2026-11-10', '00000000-0000-4000-8000-000000000001', 'delivered', 'فاتورة مصنعيات · المهندس علاء'),
-  ('00000000-0000-4000-8000-0000000000a1', 'pack', 'K-0001', '2026-09-14', '00000000-0000-4000-8000-000000000002', 'delivered', 'فاتورة نهائية مروان باك');
+insert into public.invoices (id, type, no, date, party_id, status, note, received_confirmed) values
+  ('00000000-0000-4000-8000-0000000000f1', 'factory', 'F-0001', '2026-11-10', '00000000-0000-4000-8000-000000000001', 'delivered', 'فاتورة مصنعيات · المهندس علاء', false),
+  ('00000000-0000-4000-8000-0000000000a1', 'pack', 'K-0001', '2026-09-14', '00000000-0000-4000-8000-000000000002', 'delivered', 'فاتورة نهائية مروان باك', true);
 
 insert into public.invoice_lines (invoice_id, product_id, packaging_id, name, cartons, qty, price, total) values
   ('00000000-0000-4000-8000-0000000000f1', 'p01', null, 'لمبة كاسة 7 وات أبيض', 5, 500, 12.5, 6250.0),

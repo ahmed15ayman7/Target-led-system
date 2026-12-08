@@ -1,0 +1,375 @@
+'use client';
+
+import { useMemo, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { saveSale } from '@/app/actions';
+import { addDays, dmy, fmt, fmt0, money, num, r2 } from '@/lib/format';
+import { invoiceTotal, lineTotal, unitCost } from '@/lib/rules';
+import type { InvoiceLine, InvoiceRow, Packaging, Party, Product, Van } from '@/lib/types';
+
+type Line = { key: string; product_id: string; cartons: string; qty: string; price: string };
+
+export type EditorProps = {
+  products: Product[];
+  packaging: Packaging[];
+  parties: Party[];
+  vans: Van[];
+  stock: Record<string, number>;
+  today: string;
+  initial?: (InvoiceRow & { invoice_lines: InvoiceLine[] }) | null;
+  orderId?: string | null;
+  presetLines?: Line[];
+  overdueByParty?: Record<string, number>;
+  onClose: () => void;
+};
+
+let seq = 0;
+const newLine = (): Line => ({ key: 'l' + ++seq, product_id: '', cartons: '', qty: '', price: '' });
+
+export default function InvoiceEditor(props: EditorProps) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const initial = props.initial;
+  const [partyId, setPartyId] = useState(initial?.party_id ?? '');
+  const [date, setDate] = useState(initial?.date ?? props.today);
+  const [vanId, setVanId] = useState<string>(initial?.van_id ?? '');
+  const [payType, setPayType] = useState<'cash' | 'credit'>(initial?.pay_type ?? 'cash');
+  const [dueDate, setDueDate] = useState(initial?.due_date ?? '');
+  const [discount, setDiscount] = useState(initial ? String(initial.discount) : '');
+  const [paid, setPaid] = useState('');
+  const [method, setMethod] = useState('كاش');
+  const [note, setNote] = useState(initial?.note ?? '');
+  const [driver, setDriver] = useState(initial?.driver ?? '');
+  const [lines, setLines] = useState<Line[]>(
+    initial
+      ? initial.invoice_lines.map((l) => ({
+          key: 'l' + ++seq,
+          product_id: l.product_id ?? '',
+          cartons: String(l.cartons || ''),
+          qty: String(l.qty),
+          price: String(l.price),
+        }))
+      : props.presetLines?.length
+        ? props.presetLines
+        : [newLine()],
+  );
+
+  const productMap = useMemo(() => new Map(props.products.map((p) => [p.id, p])), [props.products]);
+  const packMap = useMemo(() => new Map(props.packaging.map((p) => [p.id, p])), [props.packaging]);
+  const party = props.parties.find((p) => p.id === partyId);
+  const loc = vanId || 'main';
+
+  const rows = lines.map((l) => {
+    const product = productMap.get(l.product_id);
+    const qty = num(l.qty);
+    const price = num(l.price);
+    return { ...l, product, qty, price, total: r2(qty * price) };
+  });
+  const subtotal = r2(rows.reduce((s, r) => s + r.total, 0));
+  const total = r2(subtotal - num(discount));
+  const paidNow = num(paid);
+
+  const stockOf = (productId: string) => props.stock[`${loc}:${productId}`] ?? 0;
+  const overStock = rows.filter((r) => r.product && r.qty > stockOf(r.product.id));
+  const creditBlocked = payType === 'credit' && party && !party.credit_allowed;
+  const overLimit =
+    payType === 'credit' && party && Number(party.credit_limit) > 0
+      ? Number(party.credit_limit)
+      : 0;
+  const overdueCount = party ? props.overdueByParty?.[party.id] ?? 0 : 0;
+
+  function setLine(key: string, patch: Partial<Line>) {
+    setLines((prev) =>
+      prev.map((l) => {
+        if (l.key !== key) return l;
+        const next = { ...l, ...patch };
+        if (patch.cartons !== undefined && next.product_id) {
+          const p = productMap.get(next.product_id);
+          if (p) next.qty = String(num(patch.cartons) * Number(p.per_carton || 1));
+        }
+        if (patch.product_id) {
+          const p = productMap.get(patch.product_id);
+          if (p && !next.price) next.price = String(p.wholesale_price ?? '');
+        }
+        return next;
+      }),
+    );
+  }
+
+  function chooseProduct(key: string, productId: string) {
+    const p = productMap.get(productId);
+    setLine(key, { product_id: productId, price: p ? String(p.wholesale_price ?? '') : '' });
+  }
+
+  function submit() {
+    setError(null);
+    if (!partyId) return setError('اختار العميل الأول.');
+    if (creditBlocked) return setError('العميل مش مسموح له بالآجل.');
+    if (!rows.some((r) => r.product && r.qty > 0)) return setError('ضيف صنف بكمية.');
+    const payload = {
+      id: initial?.id ?? null,
+      date,
+      party_id: partyId,
+      van_id: vanId || null,
+      pay_type: payType,
+      due_date: payType === 'credit' ? dueDate || null : null,
+      discount: num(discount),
+      driver: driver || null,
+      note: note || null,
+      order_id: props.orderId ?? initial?.order_id ?? null,
+      paid: initial ? (paid === '' ? null : paidNow) : paidNow,
+      method,
+      lines: rows
+        .filter((r) => r.product && r.qty > 0)
+        .map((r) => ({
+          product_id: r.product!.id,
+          name: r.product!.name,
+          cartons: num(r.cartons),
+          qty: r.qty,
+          price: r.price,
+          total: r.total,
+        })),
+    };
+    startTransition(async () => {
+      const res = await saveSale(payload);
+      if (!res.ok) return setError(res.error ?? 'الحفظ ماتمّش.');
+      setToast('اتحفظت الفاتورة');
+      router.refresh();
+      props.onClose();
+    });
+  }
+
+  return (
+    <div className="overlay" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
+      <div className="sheet wide">
+        <header>
+          <h3>{initial ? 'تعديل فاتورة بيع' : 'فاتورة بيع جديدة'}</h3>
+          <button className="btn sm ghost x" onClick={props.onClose} type="button">إغلاق</button>
+        </header>
+        <div className="sheet-body">
+          {error ? <div className="note bad">{error}</div> : null}
+
+          <div className="form-row">
+            <div className="field span">
+              <label>العميل</label>
+              <select value={partyId} onChange={(e) => setPartyId(e.target.value)}>
+                <option value="">— اختار العميل —</option>
+                {props.parties
+                  .filter((p) => p.type === 'customer' && p.active)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.shop ? ' · ' + p.shop : ''}
+                      {p.area ? ' · ' + p.area : ''}
+                    </option>
+                  ))}
+              </select>
+              {party ? (
+                <div className="hint">
+                  {party.credit_allowed ? `آجل مسموح · حد ${money(party.credit_limit)} · ${party.credit_days || 15} يوم` : 'كاش بس (مش مسموح بالآجل)'}
+                  {overdueCount ? ` · عليه ${overdueCount} فاتورة متأخرة` : ''}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="field">
+              <label>التاريخ</label>
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+
+            <div className="field">
+              <label>البيع من</label>
+              <select
+                value={vanId}
+                onChange={(e) => {
+                  setVanId(e.target.value);
+                  const v = props.vans.find((x) => x.id === e.target.value);
+                  if (v?.driver_name) setDriver(v.driver_name);
+                }}
+              >
+                <option value="">المخزن الرئيسي</option>
+                {props.vans.map((v) => (
+                  <option key={v.id} value={v.id}>{v.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label>المندوب</label>
+              <input value={driver} onChange={(e) => setDriver(e.target.value)} placeholder="اسم المندوب" />
+            </div>
+
+            <div className="field">
+              <label>طريقة الدفع</label>
+              <div className="seg">
+                <button type="button" className={payType === 'cash' ? 'on' : ''} onClick={() => setPayType('cash')}>
+                  كاش
+                </button>
+                <button
+                  type="button"
+                  className={payType === 'credit' ? 'on' : ''}
+                  onClick={() => setPayType('credit')}
+                  disabled={Boolean(party && !party.credit_allowed)}
+                >
+                  آجل
+                </button>
+              </div>
+            </div>
+
+            {payType === 'credit' ? (
+              <div className="field">
+                <label>ميعاد السداد</label>
+                <input
+                  type="date"
+                  value={dueDate || addDays(date, Number(party?.credit_days || 15) || 15)}
+                  onChange={(e) => setDueDate(e.target.value)}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          <div className="tbl-wrap">
+            <table className="lines">
+              <thead>
+                <tr>
+                  <th className="w-item">الصنف</th>
+                  <th className="w-n">كراتين</th>
+                  <th className="w-n">قطع</th>
+                  <th className="w-n">سعر القطعة</th>
+                  <th className="w-n">الإجمالي</th>
+                  <th className="w-n">المتاح</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.key}>
+                    <td className="w-item">
+                      <select value={r.product_id} onChange={(e) => chooseProduct(r.key, e.target.value)}>
+                        <option value="">— صنف —</option>
+                        {props.products
+                          .filter((p) => p.active)
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              [{p.code}] {p.name}
+                            </option>
+                          ))}
+                      </select>
+                    </td>
+                    <td className="w-n">
+                      <input
+                        inputMode="decimal"
+                        value={r.cartons}
+                        onChange={(e) => setLine(r.key, { cartons: e.target.value })}
+                      />
+                    </td>
+                    <td className="w-n">
+                      <input inputMode="decimal" value={r.qty} onChange={(e) => setLine(r.key, { qty: e.target.value })} />
+                    </td>
+                    <td className="w-n">
+                      <input inputMode="decimal" value={r.price} onChange={(e) => setLine(r.key, { price: e.target.value })} />
+                    </td>
+                    <td className="w-n num">{fmt(r.total)}</td>
+                    <td className="w-n num">
+                      {r.product ? (
+                        <span className={r.qty > stockOf(r.product.id) ? 'pill bad' : 'sub'}>{fmt0(stockOf(r.product.id))}</span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn sm ghost"
+                        onClick={() => setLines((prev) => (prev.length > 1 ? prev.filter((l) => l.key !== r.key) : prev))}
+                      >
+                        حذف
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <button type="button" className="btn sm" onClick={() => setLines((prev) => [...prev, newLine()])}>
+              + سطر
+            </button>
+          </div>
+
+          {overStock.length ? (
+            <div className="note warn">
+              في {overStock.length} سطر الكمية أكبر من المتاح في {loc === 'main' ? 'المخزن' : 'العربية'} — هيتسجل الرصيد بالسالب.
+            </div>
+          ) : null}
+          {creditBlocked ? <div className="note bad">العميل مش مسموح له بالآجل. الحفظ ممنوع.</div> : null}
+          {payType === 'credit' && overLimit > 0 && party ? (
+            <div className="note warn">
+              حد الآجل {money(overLimit)} — راجع الرصيد بعد الفاتورة.
+            </div>
+          ) : null}
+
+          <div className="form-row">
+            <div className="field">
+              <label>خصم</label>
+              <input inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
+            </div>
+            <div className="field">
+              <label>المدفوع دلوقتي</label>
+              <input
+                inputMode="decimal"
+                value={paid}
+                onChange={(e) => setPaid(e.target.value)}
+                placeholder={payType === 'cash' ? fmt(total) : '0'}
+              />
+            </div>
+            <div className="field">
+              <label>طريقة الدفع</label>
+              <select value={method} onChange={(e) => setMethod(e.target.value)}>
+                {['كاش', 'شيك', 'تحويل', 'محفظة'].map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field span">
+              <label>ملاحظات</label>
+              <input value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+          </div>
+
+          <div className="sumbox">
+            <span>إجمالي الأصناف</span>
+            <b>{fmt(subtotal)}</b>
+            <span>الخصم</span>
+            <b>{fmt(num(discount))}</b>
+            <span className="big">الإجمالي</span>
+            <b className="big">{money(total)}</b>
+            <span>المدفوع</span>
+            <b>{fmt(paid === '' && payType === 'cash' ? total : paidNow)}</b>
+            <span>الباقي</span>
+            <b>{fmt(r2(total - (paid === '' && payType === 'cash' ? total : paidNow)))}</b>
+          </div>
+        </div>
+        <div className="sheet-foot">
+          <button className="btn primary" type="button" onClick={submit} disabled={pending || Boolean(creditBlocked)}>
+            {pending ? 'بيحفظ…' : 'حفظ الفاتورة'}
+          </button>
+          <button className="btn" type="button" onClick={props.onClose}>إلغاء</button>
+          <span className="grow" />
+          <span className="sub">{props.products.length} صنف متاح · {dmy(date)}</span>
+        </div>
+      </div>
+      {toast ? <div className="toast">{toast}</div> : null}
+    </div>
+  );
+}
+
+/** Exported for the sales list preview column. */
+export function costOf(product: Product | undefined, packaging: Map<string, Packaging>) {
+  return unitCost(product, packaging);
+}
+
+export { lineTotal, invoiceTotal };

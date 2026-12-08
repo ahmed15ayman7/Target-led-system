@@ -123,3 +123,13 @@ insert into public.vans (name) values ('عربية التوزيع');
 insert into public.settings (key, value) values ('company', '{"phone":"","address":"","terms":""}');
 
 commit;
+
+-- Price history: the prototype wholesale prices enter as TEMPORARY rows, not as
+-- agreed prices. The real list replaces them with rows dated later, and this
+-- history stays visible (see 0007_price_history_and_receipts.sql).
+insert into public.product_prices (product_id, price, confirmed, effective_from, source)
+select id, wholesale_price, false, date '2026-12-08',
+       'prototype price list - temporary, not confirmed by the owner'
+from public.products
+where wholesale_price > 0
+on conflict (product_id, effective_from) do nothing;

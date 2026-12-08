@@ -242,7 +242,16 @@ textarea.paste{min-height:150px;width:100%;border:1px solid var(--line);border-r
   .main{padding:0}
   .doc{box-shadow:none;width:100%;border-radius:0}
 }
-@media (max-width:640px){.page-head h2{font-size:21px}.tile b{font-size:19px}}
+@media (max-width:640px){
+  .page-head h2{font-size:21px}.tile b{font-size:19px}
+  /* a wide invoice table becomes one card per invoice on a phone */
+  .tbl-wrap.cards table{min-width:0}
+  .tbl-wrap.cards thead{display:none}
+  .tbl-wrap.cards tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .tbl-wrap.cards td{display:flex;flex-direction:column;gap:2px;padding:0;border:0;text-align:start}
+  .tbl-wrap.cards td::before{content:attr(data-label);font-size:11px;color:var(--muted)}
+  .tbl-wrap.cards td:empty{display:none}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* inline notices and inline form bits */

@@ -97,7 +97,7 @@ export default function SalesView(props: {
             أول ما تعمل فاتورة بيع هتظهر في الجدول ده.
           </div>
         ) : (
-          <div className="tbl-wrap">
+          <div className="tbl-wrap cards">
             <table>
               <thead>
                 <tr>

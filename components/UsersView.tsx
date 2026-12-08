@@ -114,6 +114,7 @@ export default function UsersView({ users, vans, meId }: { users: Profile[]; van
                   <th>الاسم</th>
                   <th>الموبايل</th>
                   <th>الدور</th>
+                  <th>العربية</th>
                   <th>الحالة</th>
                   <th />
                 </tr>
@@ -146,6 +147,30 @@ export default function UsersView({ users, vans, meId }: { users: Profile[]; van
                       >
                         {ROLES.map((r) => (
                           <option key={r} value={r}>{ROLE_LABEL[r]}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select
+                        defaultValue={u.van_id ?? ''}
+                        disabled={pending}
+                        onChange={(e) =>
+                          run(
+                            () =>
+                              adminUpdateProfile({
+                                id: u.id,
+                                full_name: u.full_name,
+                                role: u.role,
+                                van_id: (e.target.value || null) as string | null,
+                                active: u.active,
+                              }),
+                            'العربية اتغيّرت.',
+                          )
+                        }
+                      >
+                        <option value="">بدون</option>
+                        {vans.map((v) => (
+                          <option key={v.id} value={v.id}>{v.name}</option>
                         ))}
                       </select>
                     </td>

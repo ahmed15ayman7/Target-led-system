@@ -75,8 +75,32 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/create-account.mjs a
 and its profile updated. After the run, the owner can do everything else from
 `/users`: add a user, change a role, reset a password, stop a user.
 
-Supabase Auth settings: **Phone provider enabled, "Enable phone signup" off, no SMS
-provider.** Accounts are created with `phone_confirm: true` so no SMS is needed.
+### How the mobile number becomes a login identity
+
+Supabase's phone provider requires an SMS service. This business has no SMS account
+and needs none, so the app uses the fallback that docs/03-roles-and-auth.md already
+names: the user still types only his mobile number, and the server maps it to a
+synthetic email identity.
+
+```
+01xxxxxxxxx  ->  +201012345678  ->  201012345678@target.local
+```
+
+`target.local` cannot be registered or receive mail (`.local` is reserved by RFC
+6762), and accounts are only ever created server-side with sign-up disabled, so no
+one can arrive with a colliding identity. The data model does not change: profiles
+key off the phone and the auth user id, and RLS is untouched.
+
+### Supabase Auth settings
+
+| Setting | Value |
+|---|---|
+| Email provider | ON |
+| Confirm email | OFF |
+| Allow new users to sign up | OFF |
+| Phone provider | OFF - no SMS service needed |
+
+Accounts are created with the email already confirmed, so no message is ever sent.
 
 ## 4. Local development
 

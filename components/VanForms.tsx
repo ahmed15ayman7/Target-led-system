@@ -27,12 +27,14 @@ export default function VanForms({
   const [toast, setToast] = useState<string | null>(null);
 
   // load form
-  const [loadVan, setLoadVan] = useState('');
+  // One van in the list means there is nothing to choose (a driver's own van).
+  const only = vans.length === 1 ? vans[0].id : '';
+  const [loadVan, setLoadVan] = useState(only);
   const [loadDate, setLoadDate] = useState(today);
   const [lines, setLines] = useState<Line[]>([newLine()]);
 
   // day close form
-  const [closeVan, setCloseVan] = useState('');
+  const [closeVan, setCloseVan] = useState(only);
   const [closeDate, setCloseDate] = useState(today);
   const existing = days.find((d) => d.van_id === closeVan && d.date === closeDate);
   const [odoStart, setOdoStart] = useState('');

@@ -17,7 +17,7 @@ export default async function SalesPage({
   const { filter } = await searchParams;
   const today = todayCairo();
 
-  const [products, packaging, parties, vans, stock, invoices, open] = await Promise.all([
+  const [products, packaging, parties, allVans, stock, invoices, open] = await Promise.all([
     loadProducts(db, auth.profile.role),
     loadPackaging(db),
     loadParties(db, 'customer'),
@@ -26,6 +26,10 @@ export default async function SalesPage({
     loadInvoicesWithLines(db, { type: 'sale', limit: 300 }),
     loadOpenAll(db),
   ]);
+
+  const vans = auth.profile.role === 'driver'
+    ? allVans.filter((v) => v.id === auth.profile.van_id)
+    : allVans;
 
   const rows: SaleRow[] = invoices.map((i) => ({
     ...i,

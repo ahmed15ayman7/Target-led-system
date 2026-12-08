@@ -13,12 +13,17 @@ export default async function VansPage() {
   const db = auth.db;
   const today = todayCairo();
 
-  const [vans, products, stock, todays] = await Promise.all([
+  const [allVans, products, stock, todays] = await Promise.all([
     loadVans(db, true),
     loadProducts(db, auth.profile.role),
     loadStock(db),
     loadInvoices(db, { from: today, to: today }),
   ]);
+
+  // A driver works one van: showing him the others would only invite mistakes.
+  const vans = auth.profile.role === 'driver'
+    ? allVans.filter((v) => v.id === auth.profile.van_id)
+    : allVans;
 
   const totals = await loadInvoiceTotals(db, todays.map((i) => i.id));
   const days: VanDay[] = [];

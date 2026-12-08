@@ -72,8 +72,21 @@ export async function signIn(phoneE164: string, password: string): Promise<SignI
   if (isSupabase) {
     const sb = await supabaseAuthClient();
     const { error } = await sb.auth.signInWithPassword({ phone: phoneE164, password });
-    if (error) return { error: 'الموبايل أو الباسورد غلط.' };
-    return {};
+    if (!error) return {};
+    const raw = `${error.message ?? ''} ${(error as { code?: string }).code ?? ''}`;
+    // Say what is actually wrong: a switched-off phone provider is a server
+    // setting, not a wrong password, and telling the user "wrong password" would
+    // send them hunting for a mistake they did not make.
+    if (/phone_provider_disabled|phone logins are disabled/i.test(raw)) {
+      return { error: 'الدخول بالموبايل مش مفعّل على السيرفر. لازم المسؤول يفعّل تسجيل الدخول بالموبايل من إعدادات Supabase.' };
+    }
+    if (/signups not allowed|signup is disabled/i.test(raw)) {
+      return { error: 'الحساب مش موجود. مفيش تسجيل مفتوح — المسؤول هو اللي يضيف المستخدمين.' };
+    }
+    if (/rate limit|too many/i.test(raw)) {
+      return { error: 'محاولات كتير. استنى شوية وجرّب تاني.' };
+    }
+    return { error: 'الموبايل أو الباسورد غلط.' };
   }
   assertLocalAllowed();
   const id = await localCheckPassword(phoneE164, password);

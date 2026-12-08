@@ -242,3 +242,9 @@ textarea.paste{min-height:150px;width:100%;border:1px solid var(--line);border-r
 }
 @media (max-width:640px){.page-head h2{font-size:21px}.tile b{font-size:19px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* inline notices and inline form bits */
+.alert{margin:0 0 12px;padding:10px 14px;border-radius:10px;font-size:14px;border:1px solid var(--line-2);background:var(--surface)}
+.alert.bad{border-color:#f0c2c2;background:#fdf1f1;color:#8a2020}
+.alert.ok{border-color:#bfe3c8;background:#f0fbf3;color:#1d6b34}
+.inline{display:inline-flex;gap:6px;align-items:center}

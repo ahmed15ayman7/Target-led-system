@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "db:local": "bash db/local/rebuild.sh",
-    "test:rls": "node db/local/rls-test.mjs"
+    "test:rls": "node db/local/rls-test.mjs",
+    "test:users": "node db/local/test-users.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

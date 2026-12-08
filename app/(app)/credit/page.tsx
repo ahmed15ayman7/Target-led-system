@@ -61,7 +61,7 @@ export default async function CreditPage() {
         {customers.length === 0 ? (
           <Empty title="مفيش عملاء">ضيف عملاء من صفحة العملاء.</Empty>
         ) : (
-          <div className="tbl-wrap">
+          <div className="tbl-wrap cards">
             <table>
               <thead>
                 <tr>
@@ -82,13 +82,13 @@ export default async function CreditPage() {
                   const isLate = o ? o.oldest < today : false;
                   return (
                     <tr key={c.id}>
-                      <td>
+                      <td data-label="العميل">
                         <Link href={`/customers/${c.id}`}>{c.name}</Link>
                         {c.area ? <div className="sub">{c.area}</div> : null}
                       </td>
-                      <td className="n">{limit ? money(limit) : '—'}</td>
-                      <td className="n">{money(balance)}</td>
-                      <td style={{ minWidth: 120 }}>
+                      <td data-label="الحد" className="n">{limit ? money(limit) : '—'}</td>
+                      <td data-label="الرصيد" className="n">{money(balance)}</td>
+                      <td data-label="الاستخدام" style={{ minWidth: 120 }}>
                         {limit ? (
                           <div className={'bar ' + (used >= 100 ? 'over' : used >= 80 ? 'hot' : '')} title={`${used}%`}>
                             <i style={{ width: used + '%' }} />
@@ -97,8 +97,8 @@ export default async function CreditPage() {
                           <span className="sub">بدون حد</span>
                         )}
                       </td>
-                      <td className="ltr">{o ? o.oldest.split('-').reverse().join('/') : '—'}</td>
-                      <td>
+                      <td data-label="أقدم فاتورة" className="ltr">{o ? o.oldest.split('-').reverse().join('/') : '—'}</td>
+                      <td data-label="الحالة">
                         {!c.credit_allowed ? (
                           <Pill tone="mute">آجل مقفول</Pill>
                         ) : isLate ? (

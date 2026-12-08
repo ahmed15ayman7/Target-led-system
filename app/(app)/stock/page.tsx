@@ -56,7 +56,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         {products.length === 0 ? (
           <Empty title="مفيش أصناف">ضيف أصناف من صفحة الأصناف والأسعار.</Empty>
         ) : (
-          <div className="tbl-wrap">
+          <div className="tbl-wrap cards">
             <table>
               <thead>
                 <tr>
@@ -73,18 +73,18 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                   const low = t < Number(p.min_stock);
                   return (
                     <tr key={p.id}>
-                      <td className="code">{p.code}</td>
-                      <td>{p.name}</td>
+                      <td data-label="الكود" className="code">{p.code}</td>
+                      <td data-label="الصنف">{p.name}</td>
                       {view === 'total' ? (
-                        <td className="n">{fmt0(t)}</td>
+                        <td data-label="الإجمالي" className="n">{fmt0(t)}</td>
                       ) : (
                         columns.map((c) => (
-                          <td key={c.name} className="n">
+                          <td key={c.name} className="n" data-label={c.name}>
                             {fmt0(cell(p.id, c.id))}
                           </td>
                         ))
                       )}
-                      <td className="n">{fmt0(p.min_stock)}</td>
+                      <td data-label="الحد الأدنى" className="n">{fmt0(p.min_stock)}</td>
                       <td>{low ? <Pill tone="warn">ناقص</Pill> : null}</td>
                     </tr>
                   );
@@ -98,7 +98,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <div style={{ height: 16 }} />
 
       <Card title="مخزن العلب والكراتين">
-        <div className="tbl-wrap">
+        <div className="tbl-wrap cards">
           <table>
             <thead>
               <tr>
@@ -116,12 +116,12 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 const q = packQty.get(k.id) ?? 0;
                 return (
                   <tr key={k.id}>
-                    <td className="code">{k.code}</td>
-                    <td>{k.name}</td>
-                    <td>{k.kind === 'box' ? 'علبة' : k.kind === 'carton' ? 'كرتونة' : 'أخرى'}</td>
-                    <td className="n">{money(k.price)}</td>
-                    <td className="n">{fmt0(q)}</td>
-                    <td className="n">{fmt0(k.min_stock)}</td>
+                    <td data-label="الكود" className="code">{k.code}</td>
+                    <td data-label="الخامة">{k.name}</td>
+                    <td data-label="النوع">{k.kind === 'box' ? 'علبة' : k.kind === 'carton' ? 'كرتونة' : 'أخرى'}</td>
+                    <td data-label="السعر" className="n">{money(k.price)}</td>
+                    <td data-label="الرصيد" className="n">{fmt0(q)}</td>
+                    <td data-label="الحد الأدنى" className="n">{fmt0(k.min_stock)}</td>
                     <td>{q < Number(k.min_stock) ? <Pill tone="warn">ناقص</Pill> : null}</td>
                   </tr>
                 );

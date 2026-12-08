@@ -107,7 +107,7 @@ export default function UsersView({ users, vans, meId }: { users: Profile[]; van
           <header>
             <h3>المستخدمين</h3>
           </header>
-          <div className="tbl-wrap">
+          <div className="tbl-wrap cards">
             <table>
               <thead>
                 <tr>
@@ -122,12 +122,12 @@ export default function UsersView({ users, vans, meId }: { users: Profile[]; van
               <tbody>
                 {users.map((u) => (
                   <tr key={u.id}>
-                    <td>
+                    <td data-label="الاسم">
                       {u.full_name}
                       {u.id === meId ? <div className="sub">(إنت)</div> : null}
                     </td>
-                    <td className="ltr">{u.phone}</td>
-                    <td>
+                    <td data-label="الموبايل" className="ltr">{u.phone}</td>
+                    <td data-label="الدور">
                       <select
                         defaultValue={u.role}
                         disabled={pending || u.id === meId}
@@ -150,7 +150,7 @@ export default function UsersView({ users, vans, meId }: { users: Profile[]; van
                         ))}
                       </select>
                     </td>
-                    <td>
+                    <td data-label="العربية">
                       <select
                         defaultValue={u.van_id ?? ''}
                         disabled={pending}
@@ -174,7 +174,7 @@ export default function UsersView({ users, vans, meId }: { users: Profile[]; van
                         ))}
                       </select>
                     </td>
-                    <td>
+                    <td data-label="الحالة">
                       {u.active ? (
                         <button
                           className="btn sm"

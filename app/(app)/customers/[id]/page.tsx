@@ -69,7 +69,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           {openMine.length === 0 ? (
             <Empty title="مفيش فواتير مفتوحة">كل الفواتير متسدة.</Empty>
           ) : (
-            <div className="tbl-wrap">
+            <div className="tbl-wrap cards">
               <table>
                 <thead>
                   <tr>
@@ -82,14 +82,14 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                 <tbody>
                   {openMine.map((o) => (
                     <tr key={o.invoice_id}>
-                      <td className="code">
+                      <td data-label="رقم" className="code">
                         <Link href={`/sales/${o.invoice_id}`}>{o.no}</Link>
                       </td>
-                      <td className="ltr">{dmy(o.date)}</td>
-                      <td className="ltr">
+                      <td data-label="التاريخ" className="ltr">{dmy(o.date)}</td>
+                      <td data-label="الاستحقاق" className="ltr">
                         {dmy(o.due)} {o.due < today ? <Pill tone="bad">متأخرة</Pill> : null}
                       </td>
-                      <td className="n">{money(o.rest)}</td>
+                      <td data-label="الباقي" className="n">{money(o.rest)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -127,7 +127,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           {mine.length === 0 && payments.length === 0 ? (
             <Empty title="مفيش حركة">أول فاتورة أو تحصيل هيظهر هنا بالترتيب.</Empty>
           ) : (
-            <div className="tbl-wrap">
+            <div className="tbl-wrap cards">
               <table>
                 <thead>
                   <tr>
@@ -145,17 +145,17 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                     .sort((a, b) => (a.date < b.date ? -1 : 1))
                     .map((r) => (
                       <tr key={r.id}>
-                        <td className="ltr">{dmy(r.date)}</td>
-                        <td>{r.label}</td>
-                        <td className="n">{r.debit ? money(r.debit) : '—'}</td>
-                        <td className="n">{r.credit ? money(r.credit) : '—'}</td>
+                        <td data-label="التاريخ" className="ltr">{dmy(r.date)}</td>
+                        <td data-label="البيان">{r.label}</td>
+                        <td data-label="مدين" className="n">{r.debit ? money(r.debit) : '—'}</td>
+                        <td data-label="دائن" className="n">{r.credit ? money(r.credit) : '—'}</td>
                       </tr>
                     ))}
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colSpan={2}>الرصيد</td>
-                    <td className="n" colSpan={2}>{money(balance)}</td>
+                    <td data-label="التاريخ" colSpan={2}>الرصيد</td>
+                    <td data-label="البيان" className="n" colSpan={2}>{money(balance)}</td>
                   </tr>
                 </tfoot>
               </table>

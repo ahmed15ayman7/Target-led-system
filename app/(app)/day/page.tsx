@@ -91,7 +91,7 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
           {sales.length === 0 ? (
             <Empty title="مفيش فواتير في اليوم ده">جرّب يوم تاني أو اعمل فاتورة بيع.</Empty>
           ) : (
-            <div className="tbl-wrap">
+            <div className="tbl-wrap cards">
               <table>
                 <thead>
                   <tr>
@@ -105,20 +105,20 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
                 <tbody>
                   {sales.map((inv) => (
                     <tr key={inv.id}>
-                      <td className="code">
+                      <td data-label="رقم" className="code">
                         <Link href={`/sales/${inv.id}`}>{inv.no}</Link>
                       </td>
-                      <td>{partyMap.get(inv.party_id)?.name ?? '—'}</td>
-                      <td>{inv.van_id ? vanMap.get(inv.van_id)?.name ?? 'عربية' : 'المخزن'}</td>
-                      <td>{inv.pay_type === 'credit' ? <Pill tone="acc">آجل</Pill> : <Pill tone="mute">كاش</Pill>}</td>
-                      <td className="n">{money(invoiceTotal(inv, inv.invoice_lines ?? []))}</td>
+                      <td data-label="العميل">{partyMap.get(inv.party_id)?.name ?? '—'}</td>
+                      <td data-label="من">{inv.van_id ? vanMap.get(inv.van_id)?.name ?? 'عربية' : 'المخزن'}</td>
+                      <td data-label="الدفع">{inv.pay_type === 'credit' ? <Pill tone="acc">آجل</Pill> : <Pill tone="mute">كاش</Pill>}</td>
+                      <td data-label="الإجمالي" className="n">{money(invoiceTotal(inv, inv.invoice_lines ?? []))}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colSpan={4}>الإجمالي</td>
-                    <td className="n">{money(totals.sales)}</td>
+                    <td data-label="رقم" colSpan={4}>الإجمالي</td>
+                    <td data-label="العميل" className="n">{money(totals.sales)}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -130,7 +130,7 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
           {sold.length === 0 ? (
             <Empty title="مفيش مبيعات">مفيش أصناف اتباعت في اليوم ده.</Empty>
           ) : (
-            <div className="tbl-wrap">
+            <div className="tbl-wrap cards">
               <table>
                 <thead>
                   <tr>
@@ -143,10 +143,10 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
                 <tbody>
                   {sold.map((s) => (
                     <tr key={s.name}>
-                      <td>{s.name}</td>
-                      <td className="n">{fmt0(s.cartons)}</td>
-                      <td className="n">{fmt0(s.qty)}</td>
-                      <td className="n">{money(s.value)}</td>
+                      <td data-label="الصنف">{s.name}</td>
+                      <td data-label="كراتين" className="n">{fmt0(s.cartons)}</td>
+                      <td data-label="قطع" className="n">{fmt0(s.qty)}</td>
+                      <td data-label="القيمة" className="n">{money(s.value)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -66,7 +66,7 @@ export default async function QuotePage() {
         {quotes.length === 0 ? (
           <Empty title="مفيش بيانات لسه">اعمل أول بيان من الفورم فوق.</Empty>
         ) : (
-          <div className="tbl-wrap">
+          <div className="tbl-wrap cards">
             <table>
               <thead>
                 <tr>
@@ -81,15 +81,15 @@ export default async function QuotePage() {
               <tbody>
                 {quotes.map((q) => (
                   <tr key={q.id}>
-                    <td className="code">{q.no}</td>
-                    <td className="ltr">{dmy(q.date)}</td>
-                    <td>
+                    <td data-label="الرقم" className="code">{q.no}</td>
+                    <td data-label="التاريخ" className="ltr">{dmy(q.date)}</td>
+                    <td data-label="العميل">
                       {q.customer?.name ?? '—'}
                       {q.customer?.phone ? <div className="sub ltr">{q.customer.phone}</div> : null}
                     </td>
-                    <td className="n">{(q.lines ?? []).length}</td>
-                    <td className="n">{money(q.total)}</td>
-                    <td className="n">{q.valid_days} يوم</td>
+                    <td data-label="أصناف" className="n">{(q.lines ?? []).length}</td>
+                    <td data-label="الإجمالي" className="n">{money(q.total)}</td>
+                    <td data-label="صالح" className="n">{q.valid_days} يوم</td>
                   </tr>
                 ))}
               </tbody>

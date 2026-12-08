@@ -105,7 +105,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           {expenses.length === 0 ? (
             <Empty title="مفيش مصاريف الشهر ده">سجّل أول مصروف من الفورم اللي جنبك.</Empty>
           ) : (
-            <div className="tbl-wrap">
+            <div className="tbl-wrap cards">
               <table>
                 <thead>
                   <tr>
@@ -118,20 +118,20 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <tbody>
                   {expenses.map((e) => (
                     <tr key={e.id}>
-                      <td className="ltr">{e.date.slice(8)}/{e.date.slice(5, 7)}</td>
-                      <td>
+                      <td data-label="التاريخ" className="ltr">{e.date.slice(8)}/{e.date.slice(5, 7)}</td>
+                      <td data-label="البند">
                         {e.category}
                         {e.note ? <div className="sub">{e.note}</div> : null}
                       </td>
-                      <td>{e.van_id ? vanMap.get(e.van_id) ?? 'عربية' : 'عام'}</td>
-                      <td className="n">{money(e.amount)}</td>
+                      <td data-label="على">{e.van_id ? vanMap.get(e.van_id) ?? 'عربية' : 'عام'}</td>
+                      <td data-label="المبلغ" className="n">{money(e.amount)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colSpan={3}>الإجمالي</td>
-                    <td className="n">{money(total)}</td>
+                    <td data-label="التاريخ" colSpan={3}>الإجمالي</td>
+                    <td data-label="البند" className="n">{money(total)}</td>
                   </tr>
                 </tfoot>
               </table>

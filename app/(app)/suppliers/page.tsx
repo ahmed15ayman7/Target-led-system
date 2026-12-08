@@ -74,7 +74,7 @@ export default async function SuppliersPage() {
         {invoices.length === 0 ? (
           <Empty title="مفيش فواتير شراء">سجّل أول فاتورة من الفورم فوق.</Empty>
         ) : (
-          <div className="tbl-wrap">
+          <div className="tbl-wrap cards">
             <table>
               <thead>
                 <tr>
@@ -91,13 +91,13 @@ export default async function SuppliersPage() {
               <tbody>
                 {invoices.map((inv) => (
                   <tr key={inv.id}>
-                    <td className="code">{inv.no}</td>
-                    <td className="ltr">{dmy(inv.date)}</td>
-                    <td>{partyName.get(inv.party_id) ?? '—'}</td>
-                    <td>{inv.type === 'factory' ? 'بضاعة' : 'تغليف'}</td>
-                    <td className="n">{(inv.invoice_lines ?? []).length}</td>
-                    <td className="n">{money(totalOf(inv))}</td>
-                    <td>
+                    <td data-label="الرقم" className="code">{inv.no}</td>
+                    <td data-label="التاريخ" className="ltr">{dmy(inv.date)}</td>
+                    <td data-label="المورد">{partyName.get(inv.party_id) ?? '—'}</td>
+                    <td data-label="النوع">{inv.type === 'factory' ? 'بضاعة' : 'تغليف'}</td>
+                    <td data-label="سطور" className="n">{(inv.invoice_lines ?? []).length}</td>
+                    <td data-label="الإجمالي" className="n">{money(totalOf(inv))}</td>
+                    <td data-label="الاستلام">
                       {inv.received_confirmed === false ? (
                         <Pill tone="bad">غير مؤكد</Pill>
                       ) : (

@@ -10,7 +10,8 @@
     "db:local": "bash db/local/rebuild.sh",
     "test:rls": "node db/local/rls-test.mjs",
     "test:users": "node db/local/test-users.mjs",
-    "test:purchase": "node db/local/test-purchase.mjs"
+    "test:purchase": "node db/local/test-purchase.mjs",
+    "test:van": "node db/local/test-van.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

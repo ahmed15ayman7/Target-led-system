@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { dataClient } from '@/lib/supabase/data';
 import { supabaseAuthClient } from '@/lib/supabase/server';
-import { LOCAL_COOKIE, assertLocalAllowed, isSupabase } from '@/lib/env';
+import { LOCAL_COOKIE, assertLocalAllowed, authEmail, isSupabase } from '@/lib/env';
 import { localCheckPassword, mintJwt, verifyLocalJwt } from '@/lib/auth-local';
 import type { Auth, Profile, Role } from '@/lib/types';
 
@@ -71,14 +71,17 @@ export type SignInResult = { error?: string };
 export async function signIn(phoneE164: string, password: string): Promise<SignInResult> {
   if (isSupabase) {
     const sb = await supabaseAuthClient();
-    const { error } = await sb.auth.signInWithPassword({ phone: phoneE164, password });
+    const { error } = await sb.auth.signInWithPassword({ email: authEmail(phoneE164), password });
     if (!error) return {};
     const raw = `${error.message ?? ''} ${(error as { code?: string }).code ?? ''}`;
     // Say what is actually wrong: a switched-off phone provider is a server
     // setting, not a wrong password, and telling the user "wrong password" would
     // send them hunting for a mistake they did not make.
     if (/phone_provider_disabled|phone logins are disabled/i.test(raw)) {
-      return { error: 'الدخول بالموبايل مش مفعّل على السيرفر. لازم المسؤول يفعّل تسجيل الدخول بالموبايل من إعدادات Supabase.' };
+      return { error: 'الدخول بالموبايل مش مفعّل على السيرفر. لازم المسؤول يفعّل الدخول من إعدادات Supabase.' };
+    }
+    if (/email logins are disabled|email_provider_disabled/i.test(raw)) {
+      return { error: 'الدخول مقفول على السيرفر. لازم المسؤول يفعّل تسجيل الدخول من إعدادات Supabase.' };
     }
     if (/signups not allowed|signup is disabled/i.test(raw)) {
       return { error: 'الحساب مش موجود. مفيش تسجيل مفتوح — المسؤول هو اللي يضيف المستخدمين.' };

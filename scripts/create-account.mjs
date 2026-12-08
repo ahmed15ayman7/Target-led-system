@@ -28,6 +28,10 @@ if (!file) {
   process.exit(1);
 }
 
+const DOMAIN = process.env.AUTH_EMAIL_DOMAIN || 'target.local';
+/** +201012345678 -> 201012345678@target.local (see lib/env.ts). */
+const authEmail = (phone) => phone.replace(/^\+/, '') + '@' + DOMAIN;
+
 const accounts = JSON.parse(fs.readFileSync(file, 'utf8'));
 const admin = createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -35,7 +39,8 @@ async function findUserByPhone(phone) {
   // The admin API pages; staff lists are small, so one page of 1000 is enough.
   const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (error) throw new Error('listUsers: ' + error.message);
-  return (data.users ?? []).find((u) => u.phone === phone) ?? null;
+  const email = authEmail(phone);
+  return (data.users ?? []).find((u) => u.email === email || u.phone === phone.replace(/^\+/, '')) ?? null;
 }
 
 for (const a of accounts) {
@@ -55,17 +60,18 @@ for (const a of accounts) {
   if (user) {
     const { error } = await admin.auth.admin.updateUserById(user.id, {
       password: a.password,
-      phone_confirm: true,
-      user_metadata: { full_name: a.full_name },
+      email: authEmail(a.phone),
+      email_confirm: true,
+      user_metadata: { full_name: a.full_name, phone: a.phone },
     });
     if (error) throw new Error(`updateUserById ${a.phone}: ` + error.message);
     console.log(`${a.phone}: existing account, password reset`);
   } else {
     const { data, error } = await admin.auth.admin.createUser({
-      phone: a.phone,
+      email: authEmail(a.phone),
       password: a.password,
-      phone_confirm: true,
-      user_metadata: { full_name: a.full_name },
+      email_confirm: true,
+      user_metadata: { full_name: a.full_name, phone: a.phone },
     });
     if (error || !data.user) throw new Error(`createUser ${a.phone}: ` + (error?.message || 'no user'));
     user = data.user;

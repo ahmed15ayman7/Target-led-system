@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { SUPABASE_URL, SERVICE_ROLE_KEY, isSupabase } from '@/lib/env';
+import { SUPABASE_URL, SERVICE_ROLE_KEY, authEmail, isSupabase } from '@/lib/env';
 import { localCreateUser, localSetPassword } from '@/lib/auth-local';
 import type { Auth, Role } from '@/lib/types';
 
@@ -32,10 +32,10 @@ export async function createUser(auth: Auth, input: NewUser): Promise<string> {
   if (!SERVICE_ROLE_KEY) throw new Error('مفتاح service_role مش متظبط على السيرفر.');
   const admin = serviceClient();
   const { data, error } = await admin.auth.admin.createUser({
-    phone: input.phone,
+    email: authEmail(input.phone),
     password: input.password,
-    phone_confirm: true,
-    user_metadata: { full_name: input.full_name },
+    email_confirm: true,
+    user_metadata: { full_name: input.full_name, phone: input.phone },
   });
   if (error || !data.user) throw new Error(error?.message || 'مش قادر أعمل المستخدم.');
   const { error: profileError } = await auth.db.from('profiles').insert({

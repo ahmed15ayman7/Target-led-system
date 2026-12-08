@@ -38,6 +38,19 @@ function localAnonKey(): string {
 export const API_URL = isSupabase ? SUPABASE_URL : LOCAL_API_URL;
 export const API_KEY = isSupabase ? SUPABASE_ANON_KEY : localAnonKey();
 
+/**
+ * Supabase's phone provider needs an SMS service, which this business does not
+ * have and does not need. docs/03-roles-and-auth.md already names the fallback:
+ * the mobile number stays the only thing the user types, and it maps to a
+ * synthetic email identity that no one can register or receive mail at.
+ */
+export const AUTH_EMAIL_DOMAIN = process.env.AUTH_EMAIL_DOMAIN || 'target.local';
+
+/** +201012345678 -> 201012345678@target.local (Supabase emails have no leading +). */
+export function authEmail(phoneE164: string): string {
+  return phoneE164.replace(/^\+/, '') + '@' + AUTH_EMAIL_DOMAIN;
+}
+
 /** The name of the cookie that carries the local development session. */
 export const LOCAL_COOKIE = 'tg_local';
 

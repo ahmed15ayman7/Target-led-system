@@ -44,7 +44,10 @@ td,.num,.tile b{font-variant-numeric:tabular-nums}
 .nav a svg{width:19px;height:19px;flex:none;opacity:.85}
 .nav a:hover{background:rgba(255,255,255,.07);color:#fff}
 .nav a.on{background:rgba(255,255,255,.12);color:#fff}
-.nav a.on::after{content:"";position:absolute;inset-inline-start:-10px;top:8px;bottom:8px;width:4px;border-radius:4px;background:var(--accent)}
+/* the marker sat flush against the sidebar's outer edge, where the sidebar's own
+   overflow cut half of it off and it read as a stray sliver. Inside the pill it
+   reads as a deliberate marker at every width. */
+.nav a.on::after{content:"";position:absolute;inset-inline-start:0;top:7px;bottom:7px;width:3px;border-radius:3px;background:var(--accent)}
 .nav .count{margin-inline-start:auto;background:var(--accent);color:#fff;border-radius:99px;font-size:11px;padding:0 7px;line-height:18px}
 .side .me{margin:auto 14px 16px;border-top:1px solid rgba(255,255,255,.12);padding-top:12px;display:flex;flex-direction:column;gap:8px}
 .side .me b{font-size:14px}

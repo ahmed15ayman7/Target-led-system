@@ -11,7 +11,8 @@
     "test:rls": "node db/local/rls-test.mjs",
     "test:users": "node db/local/test-users.mjs",
     "test:purchase": "node db/local/test-purchase.mjs",
-    "test:van": "node db/local/test-van.mjs"
+    "test:van": "node db/local/test-van.mjs",
+    "test:price": "node db/local/test-price.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

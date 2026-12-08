@@ -28,6 +28,7 @@ function done(paths: string[], id?: string): ActionResult {
  *  supabase/migrations/0003_write_functions.sql. */
 const JSONB_FNS = new Set([
   'save_sale_invoice', 'save_purchase_invoice', 'save_transfer', 'save_van_day', 'save_quote',
+  'set_product_price', 'receive_invoice_lines',
 ]);
 
 async function rpc(fn: string, payload: Record<string, unknown>) {
@@ -444,6 +445,36 @@ export async function adminUpdateProfile(payload: {
       .eq('id', payload.id);
     if (error) throw new Error(error.message);
     return done(['/users']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ------------------------------------------------------------------ prices
+/** A price change is a new dated row, never an overwrite: the previous price
+ *  stays in product_prices as history. */
+export async function setProductPrice(payload: {
+  product_id: string;
+  price: number;
+  confirmed: boolean;
+  source?: string;
+}): Promise<ActionResult> {
+  try {
+    const id = await rpc('set_product_price', { ...payload });
+    return done(['/products', '/home', '/stock'], id ?? undefined);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Received quantities for an invoice booked without them (F-0001). */
+export async function receiveInvoiceLines(payload: {
+  invoice_id: string;
+  lines: { line_id: string; received_qty: number }[];
+}): Promise<ActionResult> {
+  try {
+    const ok = await rpc('receive_invoice_lines', payload);
+    return done(['/suppliers', '/stock', '/home'], ok ? String(ok) : undefined);
   } catch (e) {
     return fail(e);
   }

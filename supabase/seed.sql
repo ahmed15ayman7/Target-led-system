@@ -131,5 +131,4 @@ insert into public.product_prices (product_id, price, confirmed, effective_from,
 select id, wholesale_price, false, date '2026-12-08',
        'prototype price list - temporary, not confirmed by the owner'
 from public.products
-where wholesale_price > 0
-on conflict (product_id, effective_from) do nothing;
+where wholesale_price > 0;

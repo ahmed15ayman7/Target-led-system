@@ -1,0 +1,61 @@
+/* Target design tokens — extracted from design/prototype/admin.html.
+   Use these as CSS variables (or map them into tailwind.config theme.extend.colors).
+   Direction is RTL everywhere (<html lang="ar" dir="rtl">). */
+
+:root {
+  /* brand */
+  --brand: #1F4E9E;        /* Target royal blue: primary buttons, active chips, lead tile */
+  --brand-deep: #0F2558;   /* sidebar / header navy */
+  --accent: #F08A24;       /* orange from the panel clips: active nav bar, highlights, "update" buttons */
+  --accent-soft: #FDEBD8;
+
+  /* surfaces */
+  --bg: #EEF2F8;           /* app background (blue-tinted grey) */
+  --surface: #FFFFFF;      /* cards, modals */
+  --surface-2: #F6F8FC;    /* table headers, footers */
+  --line: #DCE3EE;
+  --line-2: #E8EDF5;
+
+  /* text */
+  --ink: #0F1B33;
+  --muted: #5B6884;
+  --link: #1F4E9E;
+
+  /* semantic (never used as the accent) */
+  --ok: #1C8A57;   --ok-bg: #E2F3EA;
+  --warn: #A86300; --warn-bg: #FFF0D9;
+  --bad: #C2352B;  --bad-bg: #FDE6E4;
+  --info-bg: #E5EDFB;
+
+  /* type */
+  --f-display: "Cairo", "IBM Plex Sans Arabic", Tahoma, sans-serif;     /* headings, big numbers (700/800) */
+  --f-body: "IBM Plex Sans Arabic", "Cairo", Tahoma, "Segoe UI", sans-serif; /* body 15px / 1.55 */
+
+  /* shape */
+  --radius-card: 16px;
+  --radius-tile: 14px;
+  --radius-control: 10px;
+  --shadow: 0 1px 2px rgba(16,40,90,.05), 0 8px 24px rgba(16,40,90,.06);
+}
+
+/* dark theme (same token names) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --brand: #2F63C2; --brand-deep: #0A1A3D; --accent: #F59A42; --accent-soft: #3A2814;
+    --bg: #0A111F; --surface: #111A2C; --surface-2: #162136; --line: #24324D; --line-2: #1C2840;
+    --ink: #E7ECF6; --muted: #97A3BC; --link: #8DB0FF;
+    --ok: #5BD198; --ok-bg: #15332A; --warn: #F2B35C; --warn-bg: #3A2A12; --bad: #FF8A80; --bad-bg: #3D1C1A; --info-bg: #182A4C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --brand: #2F63C2; --brand-deep: #0A1A3D; --accent: #F59A42; --accent-soft: #3A2814;
+  --bg: #0A111F; --surface: #111A2C; --surface-2: #162136; --line: #24324D; --line-2: #1C2840;
+  --ink: #E7ECF6; --muted: #97A3BC; --link: #8DB0FF;
+  --ok: #5BD198; --ok-bg: #15332A; --warn: #F2B35C; --warn-bg: #3A2A12; --bad: #FF8A80; --bad-bg: #3D1C1A; --info-bg: #182A4C;
+  color-scheme: dark;
+}
+
+/* Google Fonts:
+   https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap
+   In Next.js use next/font/google: Cairo({weight:["600","700","800"],subsets:["arabic"]}) and IBM_Plex_Sans_Arabic({weight:["400","500","600"],subsets:["arabic"]}). */

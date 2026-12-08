@@ -31,6 +31,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function SalesView(props: {
   rows: SaleRow[];
+  role: string;
   products: Product[];
   packaging: Packaging[];
   parties: Party[];
@@ -159,6 +160,7 @@ export default function SalesView(props: {
 
       {creating ? (
         <InvoiceEditor
+          role={props.role}
           products={props.products}
           packaging={props.packaging}
           parties={props.parties}
@@ -172,6 +174,7 @@ export default function SalesView(props: {
 
       {editing ? (
         <InvoiceEditor
+          role={props.role}
           products={props.products}
           packaging={props.packaging}
           parties={props.parties}

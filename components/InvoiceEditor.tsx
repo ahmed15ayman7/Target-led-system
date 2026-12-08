@@ -10,6 +10,8 @@ import type { InvoiceLine, InvoiceRow, Packaging, Party, Product, Van } from '@/
 type Line = { key: string; product_id: string; cartons: string; qty: string; price: string };
 
 export type EditorProps = {
+  /** the signed-in role; a driver sells only from his own van (RLS enforces it anyway) */
+  role?: string;
   products: Product[];
   packaging: Packaging[];
   parties: Party[];
@@ -33,9 +35,11 @@ export default function InvoiceEditor(props: EditorProps) {
   const [toast, setToast] = useState<string | null>(null);
 
   const initial = props.initial;
+  const isDriver = props.role === 'driver';
   const [partyId, setPartyId] = useState(initial?.party_id ?? '');
   const [date, setDate] = useState(initial?.date ?? props.today);
-  const [vanId, setVanId] = useState<string>(initial?.van_id ?? '');
+  const [vanId, setVanId] = useState<string>(
+    initial?.van_id ?? (props.role === 'driver' ? props.vans[0]?.id ?? '' : ''));
   const [payType, setPayType] = useState<'cash' | 'credit'>(initial?.pay_type ?? 'cash');
   const [dueDate, setDueDate] = useState(initial?.due_date ?? '');
   const [discount, setDiscount] = useState(initial ? String(initial.discount) : '');
@@ -190,7 +194,7 @@ export default function InvoiceEditor(props: EditorProps) {
                   if (v?.driver_name) setDriver(v.driver_name);
                 }}
               >
-                <option value="">المخزن الرئيسي</option>
+                {isDriver ? null : <option value="">المخزن الرئيسي</option>}
                 {props.vans.map((v) => (
                   <option key={v.id} value={v.id}>{v.name}</option>
                 ))}

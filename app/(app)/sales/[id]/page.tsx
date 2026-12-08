@@ -76,6 +76,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       </div>
 
       <InvoiceActions
+        role={auth.profile.role}
         invoice={inv}
         text={text}
         phone={party?.phone ?? null}

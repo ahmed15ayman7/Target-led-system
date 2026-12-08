@@ -47,6 +47,7 @@ export default async function SalesPage({
 
   return (
     <SalesView
+      role={auth.profile.role}
       rows={rows}
       products={products}
       packaging={packaging}

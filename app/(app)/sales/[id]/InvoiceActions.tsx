@@ -8,6 +8,7 @@ import { dmy, money } from '@/lib/format';
 import type { InvoiceLine, InvoiceRow, Packaging, Party, Product, Van } from '@/lib/types';
 
 export default function InvoiceActions(props: {
+  role: string;
   invoice: InvoiceRow & { invoice_lines: InvoiceLine[] };
   text: string;
   phone: string | null;
@@ -94,6 +95,7 @@ export default function InvoiceActions(props: {
 
       {editing ? (
         <InvoiceEditor
+          role={props.role}
           products={props.products}
           packaging={props.packaging}
           parties={props.parties}

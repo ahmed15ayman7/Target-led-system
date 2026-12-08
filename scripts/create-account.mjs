@@ -3,7 +3,11 @@
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
 //   node scripts/create-account.mjs accounts.json
 //
-// accounts.json: [{"phone":"+201284959694","full_name":"أحمد أيمن","role":"owner","password":"..."}]
+// accounts.json: [{"phone":"+201284959694","full_name":"أحمد أيمن","role":"owner",
+//                  "password_file":"/tmp/pw-owner.txt"}]
+// Use password_file rather than password: the password is written by a program,
+// never printed, and handed to the vault afterwards with tools vault create
+// --password-path (which deletes the file).
 //
 // No public sign-up exists, so accounts come from the admin API with the service
 // role. The script is idempotent: an existing account for the same phone gets its
@@ -35,8 +39,11 @@ async function findUserByPhone(phone) {
 }
 
 for (const a of accounts) {
+  if (a.password_file && !a.password) {
+    a.password = fs.readFileSync(a.password_file, 'utf8').trim();
+  }
   if (!a.phone || !a.full_name || !a.role || !a.password) {
-    console.error('skip: every account needs phone, full_name, role, password');
+    console.error('skip: every account needs phone, full_name, role, password (or password_file)');
     continue;
   }
   if (a.password.length < 6) {

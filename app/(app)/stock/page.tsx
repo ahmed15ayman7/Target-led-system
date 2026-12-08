@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { requireAuth } from '@/lib/auth';
+import { requireRole } from '@/lib/auth';
 import { fmt0, money } from '@/lib/format';
 import { loadPackStock, loadPackaging, loadProducts, loadStock, loadVans } from '@/lib/data';
 import { Card, Empty, Pill } from '@/components/ui';
@@ -7,7 +7,8 @@ import { Card, Empty, Pill } from '@/components/ui';
 export const dynamic = 'force-dynamic';
 
 export default async function StockPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const auth = await requireAuth();
+  // Warehouse and the office only: a driver's stock is on his van screen.
+  const auth = await requireRole(['owner', 'accountant', 'warehouse']);
   const db = auth.db;
   const { tab } = await searchParams;
   const view = tab === 'main' || tab === 'vans' ? tab : 'total';

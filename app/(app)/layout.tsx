@@ -44,9 +44,11 @@ function navFor(role: Role): NavGroup[] {
     {
       title: 'المخزن والمشتريات',
       items: [
-        { href: '/stock', label: 'المخزن', icon: 'stock' },
+        // A driver's stock lives on his van screen (/vans); the warehouse and the
+        // cost-bearing price list are not his (docs/03 matrix).
+        ...(role !== 'driver' ? [{ href: '/stock', label: 'المخزن', icon: 'stock' as const }] : []),
         ...(store ? [{ href: '/suppliers', label: 'المصنع والموردين', icon: 'suppliers' as const }] : []),
-        { href: '/products', label: 'الأصناف والأسعار', icon: 'products' },
+        ...(role !== 'driver' ? [{ href: '/products', label: 'الأصناف والأسعار', icon: 'products' as const }] : []),
       ],
     },
     ...(role === 'owner'

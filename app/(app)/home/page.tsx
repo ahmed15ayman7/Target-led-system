@@ -108,7 +108,7 @@ export default async function HomePage() {
           <Link className="btn primary" href="/sales?new=1">فاتورة بيع</Link>
           <Link className="btn" href="/customers?pay=1">تحصيل</Link>
           <Link className="btn" href="/expenses?new=1">مصروف</Link>
-          <Link className="btn" href="/vans?load=1">تحميل العربية</Link>
+          {auth.profile.role === 'driver' ? null : <Link className="btn" href="/vans?load=1">تحميل العربية</Link>}
           <Link className="btn" href="/vans?log=1">حركة للعربية</Link>
         </div>
       </div>

@@ -118,22 +118,22 @@ export default function SalesView(props: {
                   const van = row.van_id ? vanMap.get(row.van_id) : null;
                   return (
                     <tr key={row.id}>
-                      <td className="code">{row.no}</td>
-                      <td>
+                      <td className="code" data-label="رقم">{row.no}</td>
+                      <td data-label="العميل">
                         <b>{party?.name ?? '—'}</b>
                         <div className="sub">{party?.area ?? ''}</div>
                       </td>
-                      <td className="ltr">{dmy(row.date)}</td>
-                      <td>
+                      <td className="ltr" data-label="التاريخ">{dmy(row.date)}</td>
+                      <td data-label="من">
                         {van ? van.name : 'المخزن'}
                         <div className="sub">{row.driver ?? van?.driver_name ?? ''}</div>
                       </td>
-                      <td>
+                      <td data-label="الدفع">
                         {row.pay_type === 'credit' ? 'آجل' : 'كاش'}
                         {row.due_date ? <div className="sub ltr">{dmy(row.due_date)}</div> : null}
                       </td>
-                      <td className="n">{fmt0(row.cartons)}</td>
-                      <td className="n">{money(row.total)}</td>
+                      <td className="n" data-label="كراتين">{fmt0(row.cartons)}</td>
+                      <td className="n" data-label="الإجمالي">{money(row.total)}</td>
                       <td>
                         <button
                           type="button"

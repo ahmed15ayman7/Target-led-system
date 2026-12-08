@@ -17,6 +17,12 @@ set on a deployment. `lib/env.ts` refuses to run the local password adapter when
 sees `VERCEL`, `VERCEL_ENV` or `NODE_ENV=production`, so a deployment that is missing
 the two Supabase variables fails loudly instead of quietly using the dev path.
 
+## 1b. Vercel project settings
+
+The project must have its **framework preset set to Next.js**. With the preset empty
+the build still succeeds, but the app answers every request with 500
+`MIDDLEWARE_INVOCATION_FAILED` because the middleware is not served correctly.
+
 ## 2. Database
 
 Migrations are numbered and must be applied in order:
@@ -32,7 +38,16 @@ Migrations are numbered and must be applied in order:
 ```
 
 Apply them with the connection string from Supabase → Project settings → Database
-(session pooler, port 5432, user `postgres.<ref>`):
+(session pooler, port 5432, user `postgres.<ref>`). On the Target project the direct
+host `db.<ref>.supabase.co` resolves to IPv6 only and is unreachable from many
+networks; the working string is:
+
+```
+postgresql://postgres.kudxbqjspsyalbxrvehv@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
+```
+
+(`aws-0-eu-west-1` answers "tenant not found"; `aws-1` is the one that serves this
+project.)
 
 ```bash
 for f in supabase/migrations/*.sql; do

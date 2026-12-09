@@ -42,6 +42,8 @@ export type Product = {
   in_store: boolean;
   active: boolean;
   image_url: string | null;
+  /** catalogue position: his invoice sequence, so lists follow the invoice order (0013) */
+  sort_order?: number | null;
   /** false = the wholesale price is still a proposal (see 0005) */
   wholesale_price_confirmed?: boolean;
 };

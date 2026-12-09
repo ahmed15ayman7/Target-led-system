@@ -27,7 +27,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const { data: invoice } = await db.from('invoices').select('*, invoice_lines(*)').eq('id', id).maybeSingle();
   if (!invoice) notFound();
   const inv = invoice as InvoiceRow & { invoice_lines: InvoiceLine[] };
-  const lines = (inv.invoice_lines ?? []).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const rawLines = inv.invoice_lines ?? [];
 
   const [partyRow, vanRow, company, paidRows, balanceRow, open, products, packaging, parties, vans, stock] =
     await Promise.all([
@@ -43,6 +43,14 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       loadVans(db, true),
       loadStock(db),
     ]);
+
+  // lines follow the catalogue order (his invoice sequence), not the Arabic alphabet
+  const orderOf = new Map(products.map((p, i) => [p.id, i]));
+  const lines = rawLines.slice().sort((a, b) => {
+    const ai = orderOf.get(a.product_id) ?? Number.MAX_SAFE_INTEGER;
+    const bi = orderOf.get(b.product_id) ?? Number.MAX_SAFE_INTEGER;
+    return ai !== bi ? ai - bi : a.name.localeCompare(b.name, 'ar');
+  });
 
   const party = (partyRow.data ?? undefined) as Party | undefined;
   const van = (vanRow.data ?? undefined) as { name: string; driver_name: string | null } | undefined;

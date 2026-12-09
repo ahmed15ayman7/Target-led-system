@@ -15,7 +15,11 @@ function ok<T>(res: Res<T>, what: string): T {
 
 export async function loadProducts(db: Db, role: Role): Promise<Product[]> {
   const q = role === 'driver' ? db.from('products_public') : db.from('products');
-  const rows = ok<Product[]>(await q.select('*').order('code'), 'products');
+  // catalogue order first (0013), code as the tie-break; products with no position go last
+  const rows = ok<Product[]>(
+    await q.select('*').order('sort_order', { nullsFirst: false }).order('code'),
+    'products',
+  );
   return rows.map((p) => ({
     ...p,
     // products_public has no cost columns; drivers never see them.

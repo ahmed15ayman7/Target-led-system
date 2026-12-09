@@ -76,6 +76,11 @@ export default async function InvoiceDetail({ id }: { id: string }) {
   const balance = Number(balanceRow.data?.balance ?? 0);
   const total = invoiceTotal(inv, lines);
   const rest = total - paid;
+  // a sale with no customer is cash over the counter: the money came in with the
+  // goods, there is just no payment row because there is no account to credit
+  const noPartySale = !isPurchase && !inv.party_id;
+  const paidShown = noPartySale ? total : paid;
+  const restShown = noPartySale ? 0 : rest;
 
   const overdueByParty: Record<string, number> = {};
   for (const o of open) if (o.due < today) overdueByParty[o.party_id] = (overdueByParty[o.party_id] ?? 0) + 1;
@@ -242,10 +247,10 @@ export default async function InvoiceDetail({ id }: { id: string }) {
                 <b>{costMissing ? '—' : money(r2(total - lineCost))}</b>
               </>
             ) : null}
-            <span>المدفوع على الفاتورة</span>
-            <b>{fmt(paid)}</b>
+            <span>{noPartySale ? 'مدفوع كاش' : 'المدفوع على الفاتورة'}</span>
+            <b>{fmt(paidShown)}</b>
             <span>الباقي</span>
-            <b>{fmt(rest)}</b>
+            <b>{fmt(restShown)}</b>
             <span>{isPurchase ? 'المستحق للمورد' : 'رصيد الحساب الحالي'}</span>
             <b>{money(balance)}</b>
           </div>

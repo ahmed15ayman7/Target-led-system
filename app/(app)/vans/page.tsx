@@ -70,6 +70,17 @@ export default async function VansPage() {
           return (
             <Card key={v.id} title={v.name}>
               <div className="pad">
+                {v.plate || v.driver_name ? (
+                  <div className="sub" style={{ marginBottom: 6 }}>
+                    {v.plate ? (
+                      <>
+                        لوحة <b dir="ltr" style={{ unicodeBidi: 'isolate' }}>{v.plate}</b>
+                      </>
+                    ) : null}
+                    {v.plate && v.driver_name ? ' · ' : null}
+                    {v.driver_name ? <>المندوب <b>{v.driver_name}</b></> : null}
+                  </div>
+                ) : null}
                 <div className="row">
                   <div className="grow">
                     بضاعة: <b>{fmt0(vanPieces(v.id))}</b> قطعة · بيع: <b>{money(vanTotal(v.id))}</b> · كاش:{' '}

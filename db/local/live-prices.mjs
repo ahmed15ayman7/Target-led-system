@@ -52,6 +52,10 @@ for (const [label, w, h] of [['desk', 1280, 900], ['phone', 390, 844]]) {
              docOverflow: document.documentElement.scrollWidth - window.innerWidth };
   });
   console.log(label, res.status(), JSON.stringify(diag));
+  if (label === 'phone') {
+    await p.evaluate(() => { const tr = document.querySelector('.tbl-wrap tbody tr'); if (tr) tr.scrollIntoView({ block: 'start' }); window.scrollBy(0, -60); });
+    await p.waitForTimeout(400);
+  }
   await p.screenshot({ path: `/home/sandbox/target/.shots/prices_${label}.png`, timeout: 45000, animations: 'disabled' });
   await ctx.close();
 }

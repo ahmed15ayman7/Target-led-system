@@ -42,7 +42,6 @@ export default function PricesView({
 }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [committed, setCommitted] = useState<Record<string, number>>({});
-  const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saving, setSaving] = useState(0);
@@ -81,6 +80,25 @@ export default function PricesView({
     if (q) {
       queued.current[s.key] = null;
       void runSave(q);
+    }
+  };
+
+  /** Arrow up/down walks the same column, row by row, the way he reads the table. */
+  const moveRow = (e: React.KeyboardEvent<HTMLInputElement>, dir: 1 | -1) => {
+    e.preventDefault();
+    const input = e.currentTarget;
+    const col = input.dataset.col;
+    const tr = input.closest('tr');
+    if (!col || !tr) return;
+    const rows = [...(tr.parentElement?.querySelectorAll('tr') ?? [])];
+    const from = rows.indexOf(tr as HTMLTableRowElement);
+    for (let i = from + dir; i >= 0 && i < rows.length; i += dir) {
+      const next = rows[i].querySelector<HTMLInputElement>(`input[data-col="${col}"]`);
+      if (next) {
+        next.focus();
+        next.select();
+        return;
+      }
     }
   };
 
@@ -172,7 +190,6 @@ export default function PricesView({
         </td>
       );
     }
-    const isTemp = which === 'wholesale' && !(confirmed[p.id] ?? p.wholesale_price_confirmed !== false);
     return (
       <td data-label={label}>
         <input
@@ -180,6 +197,7 @@ export default function PricesView({
           value={draft[key] ?? (value ? String(value) : '')}
           inputMode="decimal"
           style={{ width: 76 }}
+          data-col={which}
           title="اكتب السعر، بيتحفظ لوحده"
           onChange={(e) => {
             const v = e.target.value;
@@ -195,21 +213,10 @@ export default function PricesView({
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
+            else if (e.key === 'ArrowDown') moveRow(e, 1);
+            else if (e.key === 'ArrowUp') moveRow(e, -1);
           }}
         />
-        {isTemp ? (
-          <div style={{ marginTop: 4 }}>
-            <button
-              type="button"
-              className="pill warn"
-              style={{ border: 0, cursor: 'pointer' }}
-              title="السعر لسه مؤقت، دوس عشان تأكده"
-              onClick={() => void confirmPrice(p)}
-            >
-              مؤقت
-            </button>
-          </div>
-        ) : null}
       </td>
     );
   };
@@ -239,6 +246,7 @@ export default function PricesView({
           value={draft[id] ?? (value ? String(value) : '')}
           inputMode="decimal"
           style={{ width: 70 }}
+          data-col={which}
           title={`${item.name} — بيتحفظ لوحده، وكل صنف بيستخدمه بيتحرك معاه`}
           onChange={(e) => {
             const v = e.target.value;
@@ -254,37 +262,19 @@ export default function PricesView({
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
+            else if (e.key === 'ArrowDown') moveRow(e, 1);
+            else if (e.key === 'ArrowUp') moveRow(e, -1);
           }}
         />
       </td>
     );
   };
 
-  const confirmPrice = async (p: Product) => {
-    setError(null);
-    setSaving((n) => n + 1);
-    const res = await setProductPrice({
-      product_id: p.id,
-      price: productValue(p, 'wholesale'),
-      confirmed: true,
-      source: 'owner-confirmed',
-    });
-    setSaving((n) => Math.max(0, n - 1));
-    if (res.ok) {
-      setConfirmed((c) => ({ ...c, [p.id]: true }));
-      setSavedAt(clock());
-    } else {
-      setError(`${p.name}: ${res.error ?? 'مش قادر أأكد السعر.'}`);
-    }
-  };
-
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-        <span className="pill mute">{saving > 0 ? 'بيتحفظ…' : savedAt ? `اتحفظ ${savedAt}` : 'الحفظ لوحده'}</span>
-        <span className="muted" style={{ fontSize: 13 }}>
-          السعر بيتحفظ في الخلفية بعد ما تسيب الكتابة بلحظة، أو لما تطلع من الخانة. مفيش زرار حفظ ومفيش
-          انتظار.
+      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
+        <span className="pill mute" style={{ marginInlineStart: 'auto' }}>
+          {saving > 0 ? 'بيتحفظ…' : `آخر تحديث ${savedAt ?? '—'}`}
         </span>
       </div>
 

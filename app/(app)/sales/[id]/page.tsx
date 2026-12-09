@@ -47,8 +47,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   // lines follow the catalogue order (his invoice sequence), not the Arabic alphabet
   const orderOf = new Map(products.map((p, i) => [p.id, i]));
   const lines = rawLines.slice().sort((a, b) => {
-    const ai = orderOf.get(a.product_id) ?? Number.MAX_SAFE_INTEGER;
-    const bi = orderOf.get(b.product_id) ?? Number.MAX_SAFE_INTEGER;
+    const ai = orderOf.get(a.product_id ?? '') ?? Number.MAX_SAFE_INTEGER;
+    const bi = orderOf.get(b.product_id ?? '') ?? Number.MAX_SAFE_INTEGER;
     return ai !== bi ? ai - bi : a.name.localeCompare(b.name, 'ar');
   });
 

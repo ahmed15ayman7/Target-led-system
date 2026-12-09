@@ -155,8 +155,21 @@ export default async function InvoiceDetail({ id }: { id: string }) {
               <dd className="ltr">{inv.no}</dd>
               <dt>التاريخ</dt>
               <dd className="ltr">{dmy(inv.date)}</dd>
-              <dt>الدفع</dt>
-              <dd>{inv.pay_type === 'credit' ? `آجل حتى ${dmy(inv.due_date ?? inv.date)}` : 'كاش'}</dd>
+              {isPurchase ? (
+                <>
+                  <dt>الدفع</dt>
+                  <dd>
+                    {payments.length
+                      ? payments.map((p) => `${p.method} ${fmt(p.amount)}`).join(' · ')
+                      : 'لسه مدفعش'}
+                  </dd>
+                </>
+              ) : (
+                <>
+                  <dt>الدفع</dt>
+                  <dd>{inv.pay_type === 'credit' ? `آجل حتى ${dmy(inv.due_date ?? inv.date)}` : 'كاش'}</dd>
+                </>
+              )}
               <dt>{isPurchase ? 'إلى' : 'من'}</dt>
               <dd>{van ? van.name : 'المخزن الرئيسي'}{inv.driver ? ' · ' + inv.driver : ''}</dd>
               {isPurchase ? (

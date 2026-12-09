@@ -1,5 +1,5 @@
 import { requireAuth } from '@/lib/auth';
-import { fmt0, money, r2, todayCairo } from '@/lib/format';
+import { fmt0, localPhone, money, r2, todayCairo } from '@/lib/format';
 import { loadInvoices, loadProducts, loadStock, loadVanDay, loadVans } from '@/lib/data';
 import { loadInvoiceTotals } from '@/lib/data';
 import { Card, Empty, Pill, Tile } from '@/components/ui';
@@ -70,7 +70,7 @@ export default async function VansPage() {
           return (
             <Card key={v.id} title={v.name}>
               <div className="pad">
-                {v.plate || v.driver_name ? (
+                {v.plate || v.driver_name || v.phone ? (
                   <div className="sub" style={{ marginBottom: 6 }}>
                     {v.plate ? (
                       <>
@@ -79,6 +79,12 @@ export default async function VansPage() {
                     ) : null}
                     {v.plate && v.driver_name ? ' · ' : null}
                     {v.driver_name ? <>المندوب <b>{v.driver_name}</b></> : null}
+                    {v.phone ? (
+                      <>
+                        {' · '}
+                        <b dir="ltr" style={{ unicodeBidi: 'isolate' }}>{localPhone(v.phone)}</b>
+                      </>
+                    ) : null}
                   </div>
                 ) : null}
                 <div className="row">

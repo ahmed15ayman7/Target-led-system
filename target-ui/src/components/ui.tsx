@@ -59,10 +59,10 @@ const inp = "w-full rounded-control border border-line bg-surface px-3 py-2 text
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cn(inp, className)} />;
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cn(inp, "pe-8", className)} />;
 /** numeric input accepting Arabic-Indic digits */
-export function NumInput({ value, onChange, className, ...p }: { value: number; onChange: (n: number) => void; className?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
-  const [text, setText] = useState(String(value));
+export function NumInput({ value, onChange, className, ...p }: { value?: number; onChange: (n: number) => void; className?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  const [text, setText] = useState(value == null ? "" : String(value));
   // keep what the user typed ("21.") while editing; resync only when the value changes from outside
-  useEffect(() => { if (toNum(text) !== value) setText(String(value)); }, [value]); // eslint-disable-line
+  useEffect(() => { if (value != null && toNum(text) !== value) setText(String(value)); }, [value]); // eslint-disable-line
   return <input {...p} inputMode="decimal" dir="ltr" value={text} onChange={(e) => { setText(e.target.value); onChange(toNum(e.target.value)); }} className={cn(inp, "num text-end", className)} />;
 }
 export const Field = ({ label, children, className, hint }: { label: string; children: ReactNode; className?: string; hint?: ReactNode }) => (

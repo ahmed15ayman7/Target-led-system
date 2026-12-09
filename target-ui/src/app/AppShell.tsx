@@ -1,11 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Moon, Sun, Store, LogOut } from "lucide-react";
+import { Moon, Sun, Store, RotateCcw } from "lucide-react";
 import { Facets } from "@/components/Facets";
 import { logoWhite } from "@/assets/images";
 import { cn } from "@/lib/utils";
 import { NAV } from "./nav";
+import { useDB } from "@/state/store";
+import { useToast } from "@/state/toast";
 
 export function AppShell({ page, children }: { page: string; children: ReactNode }) {
+  const [armed, setArmed] = useState(false);
+  const { act } = useDB(); const toast = useToast();
   const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; }, [dark]);
   const link = (it: (typeof NAV)[number]["items"][number], mobile?: boolean) => {
@@ -44,7 +48,7 @@ export function AppShell({ page, children }: { page: string; children: ReactNode
             <div className="flex items-center gap-2 text-[13px]"><span className="grid size-7 place-items-center rounded-full bg-white/15 font-display text-[12px] font-bold text-white">م</span> المالك</div>
             <div className="flex gap-1">
               <button onClick={() => setDark(!dark)} aria-label="الثيم" className="rounded p-1.5 hover:bg-white/10">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
-              <button aria-label="خروج" className="rounded p-1.5 hover:bg-white/10"><LogOut size={16} /></button>
+              <button aria-label="رجّع بيانات التجربة" title="رجّع بيانات التجربة" onClick={() => { if (!armed) return setArmed(true); act.reset(); setArmed(false); toast("رجعت البيانات التجريبية"); }} className={cn("flex items-center gap-1 rounded p-1.5 text-[12px] hover:bg-white/10", armed && "bg-bad/80 text-white")}><RotateCcw size={16} />{armed && "متأكد؟ دوس تاني"}</button>
             </div>
           </div>
         </div>

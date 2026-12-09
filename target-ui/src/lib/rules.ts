@@ -35,6 +35,7 @@ export function stockAt(db: DB, loc: string, pid: string) {
     if (t.from === loc) n -= l.qty;
     if (t.to === loc) n += l.qty;
   }
+  for (const a of Object.values(db.adjustments)) if (a.kind === "product" && a.ref === pid && a.loc === loc) n += a.delta;
   return n;
 }
 export const stockTotal = (db: DB, pid: string) => locations(db).reduce((s, l) => s + stockAt(db, l.id, pid), 0);
@@ -53,6 +54,7 @@ export function packagingStock(db: DB, kid: string) {
       }
     }
   }
+  for (const a of Object.values(db.adjustments)) if (a.kind === "pack" && a.ref === kid) n += a.delta;
   return n;
 }
 

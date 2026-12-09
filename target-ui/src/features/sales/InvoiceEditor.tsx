@@ -7,22 +7,28 @@ import { addDays, fmt0, money, TODAY, r2 } from "@/lib/format";
 import { checkSale, invNet, invSub, locations, locName, nextNo, openInvoices, partyBalance, stockAt } from "@/lib/rules";
 import type { Invoice, InvoiceLine } from "@/lib/types";
 import type { Prefill } from "@/state/dialogs";
+import { PartyModal } from "@/features/customers/PartyModal";
 
-export function InvoiceEditor({ onClose, partyId: initParty, prefill }: { onClose: () => void; partyId?: string; prefill?: Prefill }) {
+const lastLoc = () => { try { return localStorage.getItem("tg-loc") || "main"; } catch { return "main"; } };
+
+/** `edit.id` set = editing that invoice; without id = a copy of `edit.inv` saved as a new invoice. */
+export function InvoiceEditor({ onClose, partyId: initParty, prefill, edit }: { onClose: () => void; partyId?: string; prefill?: Prefill; edit?: { id?: string; inv: Invoice } }) {
   const { db, act } = useDB();
   const toast = useToast();
   const custs = Object.entries(db.parties).filter(([, p]) => p.type === "customer");
   const prods = Object.entries(db.products).filter(([, p]) => p.active && p.wholesalePrice > 0);
-  const [partyId, setParty] = useState(initParty ?? custs[0]?.[0] ?? "");
-  const [location, setLoc] = useState("main");
-  const [payType, setPay] = useState<"cash" | "credit">("cash");
-  const [date, setDate] = useState(TODAY);
-  const [due, setDue] = useState("");
-  const [discount, setDisc] = useState(0);
-  const [paidTouched, setPaidTouched] = useState<number | null>(null);
-  const [lines, setLines] = useState<InvoiceLine[]>(() => prefill?.lines.filter((l) => db.products[l.ref]).map((l) => mk(l.ref, l.cartons)) ?? []);
+  const e = edit?.inv;
+  const [partyId, setParty] = useState(e?.partyId ?? initParty ?? custs[0]?.[0] ?? "");
+  const [location, setLoc] = useState(e?.location ?? lastLoc());
+  const [payType, setPay] = useState<"cash" | "credit">(e?.payType ?? "cash");
+  const [date, setDate] = useState(edit?.id ? e!.date : TODAY);
+  const [due, setDue] = useState(e?.dueDate ?? "");
+  const [discount, setDisc] = useState(e?.discount ?? 0);
+  const [paidTouched, setPaidTouched] = useState<number | null>(() => edit?.id ? Object.values(db.payments).filter((y) => y.invoiceId === edit.id).reduce((s, y) => s + y.amount, 0) : null);
+  const [lines, setLines] = useState<InvoiceLine[]>(() => e?.lines ?? prefill?.lines.filter((l) => db.products[l.ref]).map((l) => mk(l.ref, l.cartons)) ?? []);
+  const [newParty, setNewParty] = useState(false);
   const party = db.parties[partyId];
-  const no = useMemo(() => nextNo(db, "sale"), [db]);
+  const no = useMemo(() => (edit?.id ? e!.no : nextNo(db, "sale")), [db, edit, e]);
 
   function mk(ref: string, cartons: number): InvoiceLine {
     const p = db.products[ref]; const qty = cartons * p.perCarton;
@@ -37,17 +43,18 @@ export function InvoiceEditor({ onClose, partyId: initParty, prefill }: { onClos
     n.total = r2(n.qty * n.price); return n;
   }));
 
-  const inv: Invoice = { type: "sale", no, date, partyId, location, payType, dueDate: payType === "credit" ? due || addDays(date, party?.creditDays ?? 15) : undefined, lines, discount, status: "new", driver: location !== "main" ? db.vans[location]?.driver : undefined };
+  const inv: Invoice = { type: "sale", no, date, partyId, location, payType, dueDate: payType === "credit" ? due || addDays(date, party?.creditDays ?? 15) : undefined, lines, discount, status: edit?.id ? e!.status : "new", note: e?.note, driver: location !== "main" ? db.vans[location]?.driver : undefined };
   const net = invNet(inv);
   const paid = payType === "cash" ? paidTouched ?? net : paidTouched ?? 0;
   const { block, warn } = checkSale(db, inv, party);
   const bal = partyBalance(db, partyId), open = openInvoices(db, partyId);
   const canSave = lines.length > 0 && !block.length && !!partyId;
 
-  const save = () => { const id = act.saveInvoice(inv, paid); if (prefill) act.setOrder(prefill.orderId, { status: "converted", invoiceId: id }); toast(`اتحفظت فاتورة ${no}`); onClose(); };
+  const save = () => { try { localStorage.setItem("tg-loc", location); } catch { /* ignore */ } const id = act.saveInvoice(inv, paid, edit?.id); if (prefill) act.setOrder(prefill.orderId, { status: "converted", invoiceId: id }); toast(edit?.id ? `اتعدّلت فاتورة ${no}` : `اتحفظت فاتورة ${no}`); onClose(); };
 
   return (
-    <Modal wide title={<span>فاتورة بيع جديدة <Pill v="info" className="ms-2 align-middle">{no}</Pill></span>} onClose={onClose}
+    <>
+    <Modal wide title={<span>{edit?.id ? "تعديل فاتورة" : "فاتورة بيع جديدة"} <Pill v="info" className="ms-2 align-middle">{no}</Pill></span>} onClose={onClose}
       footer={<>
         <div className="me-auto text-[13px] text-muted">الصافي <b className="num font-display text-[18px] text-ink">{money(net)}</b></div>
         <Button onClick={onClose}>رجوع</Button>
@@ -55,10 +62,13 @@ export function InvoiceEditor({ onClose, partyId: initParty, prefill }: { onClos
       </>}>
       <div className="grid gap-4 md:grid-cols-4">
         <Field label="العميل" className="md:col-span-2">
-          <Select value={partyId} onChange={(e) => { setParty(e.target.value); setPaidTouched(null); }}>{custs.map(([id, p]) => <option key={id} value={id}>{p.name}{p.shop ? ` · ${p.shop}` : ""}</option>)}</Select>
+          <div className="flex gap-2">
+            <Select value={partyId} onChange={(ev) => { setParty(ev.target.value); setPaidTouched(null); }}>{custs.map(([id, p]) => <option key={id} value={id}>{p.name}{p.shop ? ` · ${p.shop}` : ""}</option>)}</Select>
+            <Button sm aria-label="عميل جديد" onClick={() => setNewParty(true)}><Plus size={14} /></Button>
+          </div>
         </Field>
-        <Field label="التاريخ"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label="البيع من"><Select value={location} onChange={(e) => setLoc(e.target.value)}>{locations(db).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select></Field>
+        <Field label="التاريخ"><Input type="date" value={date} onChange={(ev) => setDate(ev.target.value)} /></Field>
+        <Field label="البيع من"><Select value={location} onChange={(ev) => setLoc(ev.target.value)}>{locations(db).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select></Field>
       </div>
 
       {party && (
@@ -77,7 +87,7 @@ export function InvoiceEditor({ onClose, partyId: initParty, prefill }: { onClos
             ))}
           </div>
         </Field>
-        {payType === "credit" && <Field label="ميعاد السداد"><Input type="date" value={due || addDays(date, party?.creditDays ?? 15)} onChange={(e) => setDue(e.target.value)} /></Field>}
+        {payType === "credit" && <Field label="ميعاد السداد"><Input type="date" value={due || addDays(date, party?.creditDays ?? 15)} onChange={(ev) => setDue(ev.target.value)} /></Field>}
         <Field label="الخصم"><NumInput value={discount} onChange={setDisc} /></Field>
         <Field label="المدفوع دلوقتي"><NumInput value={paid} onChange={setPaidTouched} /></Field>
       </div>
@@ -90,7 +100,7 @@ export function InvoiceEditor({ onClose, partyId: initParty, prefill }: { onClos
               {lines.map((l, i) => (
                 <tr key={i} className="border-t border-line-2 align-top">
                   <td className="w-[38%] p-2">
-                    <Select value={l.ref} onChange={(e) => patch(i, { ref: e.target.value })}>{prods.map(([id, p]) => <option key={id} value={id}>{p.name}</option>)}</Select>
+                    <Select value={l.ref} onChange={(ev) => patch(i, { ref: ev.target.value })}>{prods.map(([id, p]) => <option key={id} value={id}>{p.name}</option>)}</Select>
                     <div className="mt-1 ps-1 text-[12px] text-muted">متاح في {locName(db, location)}: <b>{fmt0(stockAt(db, location, l.ref))}</b> قطعة · {db.products[l.ref].perCarton} في الكرتونة</div>
                   </td>
                   <td className="p-2"><NumInput className="w-20" value={l.cartons} onChange={(v) => patch(i, { cartons: v })} /></td>
@@ -115,5 +125,7 @@ export function InvoiceEditor({ onClose, partyId: initParty, prefill }: { onClos
         {warn.map((m) => <div key={m} className="flex items-start gap-2 rounded-control border border-warn/30 bg-warn-bg px-3 py-2 text-[13.5px] text-warn"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{m}</div>)}
       </div>
     </Modal>
+      {newParty && <PartyModal onClose={() => setNewParty(false)} onSaved={(id) => { setParty(id); setNewParty(false); }} />}
+    </>
   );
 }

@@ -1,12 +1,20 @@
-import { Truck, Receipt, Wallet, CreditCard, ArrowLeftRight, MapPin } from "lucide-react";
-import { Card, PageHeader, Tile, Table, Td, Th, Empty } from "@/components/ui";
+import { useState } from "react";
+import { Truck, Receipt, Wallet, CreditCard, ArrowLeftRight, MapPin, Plus, Pencil, Download, Undo2 } from "lucide-react";
+import { Button, Card, Chip, PageHeader, Tile, Table, Td, Th, Empty } from "@/components/ui";
+import { TransferModal } from "@/features/stock/modals";
+import { DayClosing, LogModal, VanModal } from "./modals";
 import { useDB } from "@/state/store";
 import { invNet, live, stockAt } from "@/lib/rules";
 import { fmt0, money, TODAY } from "@/lib/format";
 
 export function VansPage() {
   const { db } = useDB();
-  return <>{Object.entries(db.vans).map(([id, v]) => {
+  const vans = Object.entries(db.vans).filter(([, v]) => v.active);
+  const [sel, setSel] = useState(vans[0]?.[0] ?? "");
+  const [modal, setModal] = useState<"load" | "return" | "log" | "edit" | "new" | null>(null);
+  const cur = vans.find(([id]) => id === sel) ?? vans[0];
+  if (!cur) return <><PageHeader title="العربيات" actions={<Button v="primary" onClick={() => setModal("new")}><Plus size={16} /> عربية جديدة</Button>} /><Card><Empty icon={<Truck />} title="مفيش عربيات" hint="ضيف أول عربية عشان تبدأ التحميل والتقفيل." /></Card>{modal === "new" && <VanModal onClose={() => setModal(null)} />}</>;
+  return <>{[cur].map(([id, v]) => {
     const sales = Object.values(db.invoices).filter((i) => i.location === id && i.date === TODAY && live(i) && i.type === "sale");
     const coll = Object.values(db.payments).filter((y) => y.vanId === id && y.date === TODAY).reduce((s, y) => s + y.amount, 0);
     const exp = Object.values(db.expenses).filter((e) => e.vanId === id && e.date === TODAY).reduce((s, e) => s + e.amount, 0);
@@ -23,7 +31,9 @@ export function VansPage() {
     const ic = { sale: Receipt, pay: CreditCard, exp: Wallet, move: ArrowLeftRight };
     return (
       <div key={id}>
-        <PageHeader title={<span className="flex items-center gap-3"><Truck className="text-brand dark:text-link" /> {v.name}</span>} sub={`المندوب: ${v.driver}`} />
+        <PageHeader title={<span className="flex items-center gap-3"><Truck className="text-brand dark:text-link" /> {v.name}</span>} sub={`المندوب: ${v.driver}`}
+          actions={<><Button onClick={() => setModal("load")}><Download size={16} /> تحميل</Button><Button onClick={() => setModal("return")}><Undo2 size={16} /> مرتجع</Button><Button v="primary" onClick={() => setModal("log")}><MapPin size={16} /> حركة</Button><Button aria-label="تعديل العربية" onClick={() => setModal("edit")}><Pencil size={16} /></Button><Button aria-label="عربية جديدة" onClick={() => setModal("new")}><Plus size={16} /></Button></>} />
+        {vans.length > 1 && <div className="mb-4 flex gap-2">{vans.map(([k, x]) => <Chip key={k} active={k === id} onClick={() => setSel(k)}>{x.name}</Chip>)}</div>}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <Tile label="بضاعة على العربية" value={fmt0(goods.reduce((s, g) => s + g.q, 0))} sub="قطعة" />
           <Tile lead label="مبيعات النهارده" value={money(sales.reduce((s, i) => s + invNet(i), 0))} />
@@ -31,7 +41,8 @@ export function VansPage() {
           <Tile label="مصاريف" value={money(exp)} />
           <Tile label="المفروض يتسلّم" tone="accent" value={money(coll - exp)} sub="تحصيل − مصاريف" />
         </div>
-        <div className="mt-6 grid gap-5 lg:grid-cols-5">
+        <Card className="mt-6" title="تقفيل اليوم"><DayClosing key={id} vanId={id} expected={coll - exp} /></Card>
+        <div className="mt-5 grid gap-5 lg:grid-cols-5">
           <Card className="lg:col-span-3" title="سجل التحركات">
             {ev.length ? <ol className="relative space-y-4 before:absolute before:inset-y-2 before:start-[15px] before:w-px before:bg-line">
               {ev.map((e, k) => { const I = ic[e.kind]; return (
@@ -45,5 +56,10 @@ export function VansPage() {
               {goods.map(({ p, q }) => <tr key={p.code}><Td>{p.name}</Td><Td n>{(q / p.perCarton).toFixed(1)}</Td><Td n className="font-bold">{fmt0(q)}</Td></tr>)}</tbody></Table>
           </Card>
         </div>
+        {modal === "load" && <TransferModal from="main" to={id} onClose={() => setModal(null)} />}
+        {modal === "return" && <TransferModal from={id} to="main" onClose={() => setModal(null)} />}
+        {modal === "log" && <LogModal vanId={id} onClose={() => setModal(null)} />}
+        {modal === "edit" && <VanModal id={id} onClose={() => setModal(null)} />}
+        {modal === "new" && <VanModal onClose={() => setModal(null)} />}
       </div>); })}</>;
 }

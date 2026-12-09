@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { Plus, Receipt, Ban, MessageCircle } from "lucide-react";
+import { Plus, Receipt, Ban, MessageCircle, Printer, Copy, Pencil, FilePlus2 } from "lucide-react";
 import { Button, Card, Chip, Empty, PageHeader, Pill, Table, Td, Th, ConfirmButton, Modal } from "@/components/ui";
 import { useDB } from "@/state/store";
 import { useDialogs } from "@/state/dialogs";
 import { useToast } from "@/state/toast";
 import { dmy, fmt0, money, waLink } from "@/lib/format";
 import { dueOf, invCartons, invNet, locName } from "@/lib/rules";
-import type { InvoiceStatus } from "@/lib/types";
+import type { Invoice, InvoiceStatus } from "@/lib/types";
+import { InvoiceEditor } from "./InvoiceEditor";
+import { InvoiceSheet } from "./InvoiceSheet";
+
+const invText = (no: string, name: string, net: number) => `*تارجت للأدوات الكهربائية*\nفاتورة رقم ${no}\nالسادة: ${name}\nالصافي: ${money(net)}`;
 
 const ST: Record<InvoiceStatus, { t: string; v: "info" | "warn" | "ok" | "bad" }> = { new: { t: "جديدة", v: "info" }, out: { t: "مع المندوب", v: "warn" }, delivered: { t: "اتسلّمت", v: "ok" }, cancelled: { t: "ملغية", v: "bad" } };
 
@@ -14,6 +18,8 @@ export function SalesPage() {
   const { db, act } = useDB(); const dlg = useDialogs(); const toast = useToast();
   const [f, setF] = useState<"all" | "out" | "credit" | "delivered">("all");
   const [view, setView] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [edit, setEdit] = useState<{ id?: string; inv: Invoice } | null>(null);
   const rows = Object.entries(db.invoices).filter(([, i]) => i.type === "sale").sort(([, a], [, b]) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no))
     .filter(([, i]) => f === "all" || (f === "out" && i.status !== "delivered" && i.status !== "cancelled") || (f === "credit" && i.payType === "credit") || (f === "delivered" && i.status === "delivered"));
   const v = view ? db.invoices[view] : null;
@@ -49,12 +55,18 @@ export function SalesPage() {
       </Card>
 
       {v && view && (
-        <Modal title={<span>فاتورة {v.no} <Pill v={ST[v.status ?? "new"].v} className="ms-2 align-middle">{ST[v.status ?? "new"].t}</Pill></span>} onClose={() => setView(null)}
+        <Modal wide={sheet} title={<span>فاتورة {v.no} <Pill v={ST[v.status ?? "new"].v} className="ms-2 align-middle">{ST[v.status ?? "new"].t}</Pill></span>} onClose={() => { setView(null); setSheet(false); }}
           footer={<>
-            {v.status !== "cancelled" && <ConfirmButton label="إلغاء الفاتورة" onConfirm={() => { act.cancelInvoice(view); toast("اتلغت الفاتورة"); setView(null); }} />}
+            {v.status !== "cancelled" && <ConfirmButton label="إلغاء" onConfirm={() => { act.cancelInvoice(view); toast("اتلغت الفاتورة"); setView(null); }} />}
+            <ConfirmButton label="حذف" onConfirm={() => { act.remove("invoices", view); toast("اتحذفت الفاتورة"); setView(null); }} />
             <span className="grow" />
+            <Button sm onClick={() => { setEdit({ id: view, inv: v }); setView(null); }}><Pencil size={14} /> تعديل</Button>
+            <Button sm onClick={() => { setEdit({ inv: v }); setView(null); }}><FilePlus2 size={14} /> نسخة</Button>
+            <Button sm onClick={() => { navigator.clipboard?.writeText(invText(v.no, db.parties[v.partyId]?.name ?? "", invNet(v))); toast("اتنسخ النص"); }}><Copy size={14} /> نص</Button>
+            <Button sm v="accent" onClick={() => (sheet ? window.print() : setSheet(true))}><Printer size={14} /> {sheet ? "طباعة / PDF" : "الفاتورة PDF"}</Button>
             <a href={waLink(db.parties[v.partyId]?.phone ?? "", `*تارجت*\nفاتورة ${v.no}\nالإجمالي: ${money(invNet(v))}`)} target="_blank" rel="noreferrer"><Button><MessageCircle size={16} /> واتساب</Button></a>
           </>}>
+          {sheet ? <InvoiceSheet id={view} inv={v} /> : <>
           <div className="mb-4 grid grid-cols-2 gap-3 text-[14px]">
             <div><div className="text-[12.5px] text-muted">العميل</div><b>{db.parties[v.partyId]?.name}</b></div>
             <div><div className="text-[12.5px] text-muted">التاريخ</div><b>{dmy(v.date)}</b></div>
@@ -67,8 +79,10 @@ export function SalesPage() {
           </Table></div>
           <div className="mt-3 flex items-center justify-between rounded-control bg-surface-2 px-4 py-3"><span className="text-muted">الصافي</span><b className="num font-display text-[20px]">{money(invNet(v))}</b></div>
           {v.status === "cancelled" && <div className="mt-3 flex items-center gap-2 text-[13px] text-bad"><Ban size={14} /> الفاتورة دي ملغية ومالهاش أثر على المخزن أو الرصيد.</div>}
+          </>}
         </Modal>
       )}
+      {edit && <InvoiceEditor edit={edit} onClose={() => setEdit(null)} />}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Package } from "lucide-react";
-import { Bar, Card, Chip, Empty, PageHeader, Pill, Table, Td, Th, Tile } from "@/components/ui";
+import { Package, ArrowLeftRight, Factory, ClipboardCheck } from "lucide-react";
+import { TransferModal, CountModal, SupplierInvoiceModal } from "./modals";
+import { Bar, Button, Card, Chip, Empty, PageHeader, Pill, Table, Td, Th, Tile } from "@/components/ui";
 import { useDB } from "@/state/store";
 import { locations, packagingStock, stockAt, stockTotal } from "@/lib/rules";
 import { fmt0 } from "@/lib/format";
@@ -9,6 +10,7 @@ import { productImage } from "@/lib/productImage";
 export function StockPage() {
   const { db } = useDB();
   const [loc, setLoc] = useState("all"); const [tab, setTab] = useState<"products" | "pack">("products");
+  const [modal, setModal] = useState<"move" | "count" | "receive" | null>(null);
   const locs = locations(db);
   const prods = Object.entries(db.products).filter(([, p]) => p.active);
   const q = (id: string) => (loc === "all" ? stockTotal(db, id) : stockAt(db, loc, id));
@@ -16,7 +18,10 @@ export function StockPage() {
   const low = prods.filter(([id, p]) => q(id) < p.minStock).length;
   return (
     <>
-      <PageHeader title="المخزن" sub="الرصيد بيتحسب من الحركات، مش متخزن" />
+      <PageHeader title="المخزن" sub="الرصيد بيتحسب من الحركات، مش متخزن" actions={<>
+        <Button onClick={() => setModal("move")}><ArrowLeftRight size={16} /> تحويل</Button>
+        <Button onClick={() => setModal("receive")}><Factory size={16} /> استلام من المصنع</Button>
+        <Button onClick={() => setModal("count")}><ClipboardCheck size={16} /> جرد</Button></>} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile lead label="إجمالي القطع" value={fmt0(total)} />
         <Tile label="عدد الأصناف" value={fmt0(prods.length)} />
@@ -48,6 +53,9 @@ export function StockPage() {
           </tbody></Table>
         )}
       </Card>
+      {modal === "move" && <TransferModal from={loc === "all" ? "main" : loc} onClose={() => setModal(null)} />}
+      {modal === "receive" && <SupplierInvoiceModal kind="factory" onClose={() => setModal(null)} />}
+      {modal === "count" && <CountModal pack={tab === "pack"} loc={loc === "all" ? "main" : loc} onClose={() => setModal(null)} />}
     </>
   );
 }

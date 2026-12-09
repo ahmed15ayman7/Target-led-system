@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { packagingStock, partyBalance, openInvoices, dayData, checkSale } from "./rules.ts";
 import type { DB } from "./types.ts";
 
-const db = JSON.parse(readFileSync(new URL("../data/seed.json", import.meta.url), "utf8")) as DB;
+const db = { adjustments: {}, ...JSON.parse(readFileSync(new URL("../data/seed.json", import.meta.url), "utf8")) } as DB;
 
 test("derived numbers match the prototype", () => {
   assert.equal(packagingStock(db, "k01"), 4880);

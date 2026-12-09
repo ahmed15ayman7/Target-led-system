@@ -28,7 +28,14 @@ export interface Van { name: string; driver: string; active: boolean }
 
 export interface Order { code: string; name: string; phone: string; area: string; note: string; lines: { ref: string; cartons: number }[]; status: "new" | "converted" | "cancelled"; invoiceId?: string }
 
+export interface Adjustment { date: string; kind: "product" | "pack"; ref: string; loc?: string; delta: number; reason: string }
+export interface VanDay { vanId: string; date: string; driver: string; kmStart: number; kmEnd: number; cash: number; note: string }
+export interface Quote { no: string; date: string; customer: string; days: number; note: string; lines: { ref: string; price: number }[] }
+
 export interface DB {
+  adjustments: Record<string, Adjustment>;
+  vandays: Record<string, VanDay>;
+  quotes: Record<string, Quote>;
   orders: Record<string, Order>;
   products: Record<string, Product>;
   packaging: Record<string, Packaging>;

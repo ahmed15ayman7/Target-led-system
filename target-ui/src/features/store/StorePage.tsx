@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, ShoppingCart, Minus, Plus, MessageCircle, Copy, ShieldCheck, Truck, Boxes, ArrowRight } from "lucide-react";
 import { Facets } from "@/components/Facets";
 import { Button, Chip, Field, Input, Modal, Pill } from "@/components/ui";
@@ -8,13 +8,16 @@ import { iso, lineup, logoWhite } from "@/assets/images";
 import { fmt0, money, toNum, waLink } from "@/lib/format";
 import { productImage, watt } from "@/lib/productImage";
 
+const stored = <T,>(k: string, d: T): T => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || "{}") }; } catch { return d; } };
+
 export function StorePage() {
   const { db } = useDB(); const toast = useToast();
   const [g, setG] = useState<"all" | "lamp" | "panel" | "other">("all");
   const [q, setQ] = useState("");
-  const [cart, setCart] = useState<Record<string, number>>({});
+  const [cart, setCart] = useState<Record<string, number>>(() => stored("tg-cart", {}));
   const [review, setReview] = useState(false);
-  const [cust, setCust] = useState({ name: "", phone: "", area: "", note: "" });
+  const [cust, setCust] = useState(() => stored("tg-info", { name: "", phone: "", area: "", note: "" }));
+  useEffect(() => { try { localStorage.setItem("tg-cart", JSON.stringify(cart)); localStorage.setItem("tg-info", JSON.stringify(cust)); } catch { /* ignore */ } }, [cart, cust]);
 
   const items = useMemo(() => Object.entries(db.products).filter(([, p]) => p.inStore && p.active && p.wholesalePrice > 0 && (g === "all" || p.group === g) && (p.name + watt(p)).includes(q)), [db, g, q]);
   const lines = Object.entries(cart).filter(([, c]) => c > 0).map(([id, c]) => ({ id, c, p: db.products[id] }));

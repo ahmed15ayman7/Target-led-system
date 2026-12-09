@@ -278,6 +278,27 @@ export async function deleteVanLog(id: string): Promise<ActionResult> {
   }
 }
 
+/** The packaging cost behind a product's box or carton. Shared by every product
+ *  that uses that packaging item, so this moves all of them at once. */
+export async function setPackagingPrice(payload: {
+  packaging_id: string;
+  price: number;
+}): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    if (auth.profile.role !== 'owner' && auth.profile.role !== 'accountant') {
+      return { ok: false, error: 'مش مسموح لك تعدّل سعر التغليف.' };
+    }
+    const { error } = await auth.db.rpc('set_packaging_price', {
+      p: { packaging_id: payload.packaging_id, price: payload.price },
+    });
+    if (error) throw new Error(error.message);
+    return done(['/products', '/stock', '/home', '/day']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 /** Stock count: writes the difference as an adjustment (rules §3). */
 export async function saveCount(payload: {
   kind: 'product' | 'pack';

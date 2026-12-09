@@ -1,8 +1,7 @@
 import type { Db } from '@/lib/supabase/data';
 import type {
   Expense, InvoiceLine, InvoiceRow, Packaging, Party, Payment, Product, Role,
-  StoreOrder, Van, VanDay, VanLog,
-} from '@/lib/types';
+  StoreOrder, Van, VanDay, VanLog, ProductCost } from '@/lib/types';
 
 /** Thin, typed loaders. Every one runs with the signed-in user's token, so RLS
  *  decides what comes back; nothing here filters by role on its own. */
@@ -24,6 +23,24 @@ export async function loadProducts(db: Db, role: Role): Promise<Product[]> {
     wholesale_price: Number(p.wholesale_price ?? 0),
     per_carton: Number(p.per_carton ?? 1),
   }));
+}
+
+/** Packaging cost per piece and per carton, plus the unit cost, from the database view. */
+export async function loadProductCosts(db: Db): Promise<Record<string, ProductCost>> {
+  const rows = ok<ProductCost[]>(await db.from('v_product_cost').select('*'), 'v_product_cost');
+  const map: Record<string, ProductCost> = {};
+  for (const r of rows) {
+    map[r.product_id] = {
+      ...r,
+      pack_cost_piece: r.pack_cost_piece === null ? null : Number(r.pack_cost_piece),
+      pack_cost_carton: r.pack_cost_carton === null ? null : Number(r.pack_cost_carton),
+      pack_cost: r.pack_cost === null ? null : Number(r.pack_cost),
+      unit_cost: r.unit_cost === null ? null : Number(r.unit_cost),
+      wholesale_price: Number(r.wholesale_price ?? 0),
+      profit_pct: r.profit_pct === null ? null : Number(r.profit_pct),
+    };
+  }
+  return map;
 }
 
 export async function loadPackaging(db: Db): Promise<Packaging[]> {

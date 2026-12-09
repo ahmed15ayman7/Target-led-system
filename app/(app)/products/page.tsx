@@ -1,5 +1,5 @@
 import { requireRole } from '@/lib/auth';
-import { loadProducts } from '@/lib/data';
+import { loadProductCosts, loadProducts } from '@/lib/data';
 import { Card, Empty, Tile } from '@/components/ui';
 import PricesView from '@/components/PricesView';
 
@@ -7,7 +7,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function ProductsPage() {
   const auth = await requireRole(['owner', 'accountant', 'warehouse']);
-  const products = await loadProducts(auth.db, auth.profile.role);
+  const [products, costs] = await Promise.all([
+    loadProducts(auth.db, auth.profile.role),
+    loadProductCosts(auth.db),
+  ]);
   const canEdit = auth.profile.role === 'owner' || auth.profile.role === 'accountant';
 
   const active = products.filter((p) => p.active);
@@ -37,7 +40,7 @@ export default async function ProductsPage() {
         {products.length === 0 ? (
           <Empty title="مفيش أصناف">ضيف أصناف من الإعدادات.</Empty>
         ) : (
-          <PricesView products={products} canEdit={canEdit} />
+          <PricesView products={products} costs={costs} canEdit={canEdit} />
         )}
       </Card>
     </>

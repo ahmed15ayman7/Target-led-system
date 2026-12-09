@@ -159,3 +159,15 @@ export type VanDay = {
   cash_handed: number | null;
   note: string | null;
 };
+
+/** One row of v_product_cost: the two packaging halves and the honest unit cost. */
+export type ProductCost = {
+  product_id: string;
+  pack_cost_piece: number | null;
+  pack_cost_carton: number | null;
+  pack_cost: number | null;
+  unit_cost: number | null;
+  cost_known: boolean;
+  wholesale_price: number;
+  profit_pct: number | null;
+};

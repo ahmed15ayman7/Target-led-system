@@ -17,7 +17,6 @@ export default async function ProductsPage() {
   const canEdit = auth.profile.role === 'owner' || auth.profile.role === 'accountant';
 
   const active = products.filter((p) => p.active);
-  const temporary = active.filter((p) => Number(p.wholesale_price) > 0 && p.wholesale_price_confirmed === false);
   const missing = active.filter((p) => !Number(p.wholesale_price));
 
   return (
@@ -25,16 +24,11 @@ export default async function ProductsPage() {
       <div className="page-head">
         <div>
           <h2>الأصناف والأسعار</h2>
-          <p>
-            كل تغيير في السعر بيتحفظ بتاريخه، والسعر القديم بيفضل في السجل. السعر «المؤقت» هو اللي لسه
-            محتاج تأكيد المالك.
-          </p>
         </div>
       </div>
 
       <div className="tiles">
         <Tile label="أصناف شغّالة" value={String(active.length)} tone="lead" />
-        <Tile label="أسعار مؤقتة" value={String(temporary.length)} tone={temporary.length ? 'bad' : undefined} note="محتاجة تأكيد" />
         <Tile label="بدون سعر جملة" value={String(missing.length)} />
         <Tile label="كل الأصناف" value={String(products.length)} />
       </div>

@@ -1,0 +1,118 @@
+import { useMemo, useState } from "react";
+import { Plus, Trash2, AlertTriangle, Ban } from "lucide-react";
+import { Button, Field, Input, Modal, NumInput, Select, Pill } from "@/components/ui";
+import { useDB } from "@/state/store";
+import { useToast } from "@/state/toast";
+import { addDays, fmt0, money, TODAY, toNum, r2 } from "@/lib/format";
+import { checkSale, invNet, invSub, locations, locName, nextNo, openInvoices, partyBalance, stockAt } from "@/lib/rules";
+import type { Invoice, InvoiceLine } from "@/lib/types";
+
+export function InvoiceEditor({ onClose, partyId: initParty }: { onClose: () => void; partyId?: string }) {
+  const { db, act } = useDB();
+  const toast = useToast();
+  const custs = Object.entries(db.parties).filter(([, p]) => p.type === "customer");
+  const prods = Object.entries(db.products).filter(([, p]) => p.active && p.wholesalePrice > 0);
+  const [partyId, setParty] = useState(initParty ?? custs[0]?.[0] ?? "");
+  const [location, setLoc] = useState("main");
+  const [payType, setPay] = useState<"cash" | "credit">("cash");
+  const [date, setDate] = useState(TODAY);
+  const [due, setDue] = useState("");
+  const [discount, setDisc] = useState(0);
+  const [paidTouched, setPaidTouched] = useState<number | null>(null);
+  const [lines, setLines] = useState<InvoiceLine[]>([]);
+  const party = db.parties[partyId];
+  const no = useMemo(() => nextNo(db, "sale"), [db]);
+
+  const addLine = () => { const [id, p] = prods[0]; setLines((l) => [...l, mk(id, 1)]); void p; };
+  const mk = (ref: string, cartons: number): InvoiceLine => {
+    const p = db.products[ref]; const qty = cartons * p.perCarton;
+    return { ref, name: p.name, cartons, qty, price: p.wholesalePrice, total: r2(qty * p.wholesalePrice) };
+  };
+  const patch = (i: number, f: Partial<InvoiceLine>) => setLines((ls) => ls.map((l, k) => {
+    if (k !== i) return l;
+    let n = { ...l, ...f };
+    if (f.ref) n = mk(f.ref, l.cartons || 1);
+    else if ("cartons" in f) n.qty = (f.cartons || 0) * (db.products[n.ref]?.perCarton || 1);
+    n.total = r2(n.qty * n.price); return n;
+  }));
+
+  const inv: Invoice = { type: "sale", no, date, partyId, location, payType, dueDate: payType === "credit" ? due || addDays(date, party?.creditDays ?? 15) : undefined, lines, discount, status: "new", driver: location !== "main" ? db.vans[location]?.driver : undefined };
+  const net = invNet(inv);
+  const paid = payType === "cash" ? paidTouched ?? net : paidTouched ?? 0;
+  const { block, warn } = checkSale(db, inv, party);
+  const bal = partyBalance(db, partyId), open = openInvoices(db, partyId);
+  const canSave = lines.length > 0 && !block.length && !!partyId;
+
+  const save = () => { act.saveInvoice(inv, paid); toast(`اتحفظت فاتورة ${no}`); onClose(); };
+
+  return (
+    <Modal wide title={<span>فاتورة بيع جديدة <Pill v="info" className="ms-2 align-middle">{no}</Pill></span>} onClose={onClose}
+      footer={<>
+        <div className="me-auto text-[13px] text-muted">الصافي <b className="num font-display text-[18px] text-ink">{money(net)}</b></div>
+        <Button onClick={onClose}>رجوع</Button>
+        <Button v="primary" disabled={!canSave} onClick={save}>حفظ الفاتورة</Button>
+      </>}>
+      <div className="grid gap-4 md:grid-cols-4">
+        <Field label="العميل" className="md:col-span-2">
+          <Select value={partyId} onChange={(e) => { setParty(e.target.value); setPaidTouched(null); }}>{custs.map(([id, p]) => <option key={id} value={id}>{p.name}{p.shop ? ` · ${p.shop}` : ""}</option>)}</Select>
+        </Field>
+        <Field label="التاريخ"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="البيع من"><Select value={location} onChange={(e) => setLoc(e.target.value)}>{locations(db).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select></Field>
+      </div>
+
+      {party && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-control bg-surface-2 px-4 py-2.5 text-[13px]">
+          <span>الرصيد الحالي: <b className="num">{money(bal)}</b></span>
+          <span>{party.credit ? <Pill v="acc">آجل مسموح · حد {fmt0(party.creditLimit || 0)}</Pill> : <Pill>كاش فقط</Pill>}</span>
+          {open.some((o) => o.overdue) && <Pill v="bad">عليه متأخرات</Pill>}
+        </div>
+      )}
+
+      <div className="mt-4 grid gap-4 md:grid-cols-4">
+        <Field label="طريقة الدفع">
+          <div className="grid grid-cols-2 gap-1 rounded-control border border-line bg-surface-2 p-1">
+            {(["cash", "credit"] as const).map((k) => (
+              <button key={k} onClick={() => { setPay(k); setPaidTouched(null); }} className={`rounded-[8px] py-1.5 text-[13.5px] font-semibold transition ${payType === k ? "bg-brand text-white shadow" : "text-muted"}`}>{k === "cash" ? "كاش" : "آجل"}</button>
+            ))}
+          </div>
+        </Field>
+        {payType === "credit" && <Field label="ميعاد السداد"><Input type="date" value={due || addDays(date, party?.creditDays ?? 15)} onChange={(e) => setDue(e.target.value)} /></Field>}
+        <Field label="الخصم"><NumInput value={discount} onChange={setDisc} /></Field>
+        <Field label="المدفوع دلوقتي"><NumInput value={paid} onChange={setPaidTouched} /></Field>
+      </div>
+
+      <div className="mt-5 overflow-hidden rounded-control border border-line">
+        <div className="scroll-x">
+          <table className="num w-full min-w-[760px] text-[14px]">
+            <thead><tr className="bg-surface-2 text-[12.5px] text-muted">{["الصنف", "كراتين", "قطع", "سعر القطعة", "الإجمالي", ""].map((h, i) => <th key={i} className={`px-3 py-2 font-semibold ${i ? "text-end" : "text-start"}`}>{h}</th>)}</tr></thead>
+            <tbody>
+              {lines.map((l, i) => (
+                <tr key={i} className="border-t border-line-2 align-top">
+                  <td className="w-[38%] p-2">
+                    <Select value={l.ref} onChange={(e) => patch(i, { ref: e.target.value })}>{prods.map(([id, p]) => <option key={id} value={id}>{p.name}</option>)}</Select>
+                    <div className="mt-1 ps-1 text-[12px] text-muted">متاح في {locName(db, location)}: <b>{fmt0(stockAt(db, location, l.ref))}</b> قطعة · {db.products[l.ref].perCarton} في الكرتونة</div>
+                  </td>
+                  <td className="p-2"><NumInput className="w-20" value={l.cartons} onChange={(v) => patch(i, { cartons: v })} /></td>
+                  <td className="p-2"><NumInput className="w-24" value={l.qty} onChange={(v) => patch(i, { qty: v, cartons: Math.round((v / db.products[l.ref].perCarton) * 100) / 100 })} /></td>
+                  <td className="p-2"><NumInput className="w-24" value={l.price} onChange={(v) => patch(i, { price: toNum(v) })} /></td>
+                  <td className="p-2 pt-4 text-end font-bold">{money(l.total)}</td>
+                  <td className="p-2"><button aria-label="حذف السطر" onClick={() => setLines((ls) => ls.filter((_, k) => k !== i))} className="rounded p-2 text-muted hover:bg-bad-bg hover:text-bad"><Trash2 size={16} /></button></td>
+                </tr>
+              ))}
+              {!lines.length && <tr><td colSpan={6} className="px-4 py-8 text-center text-[13.5px] text-muted">مفيش أصناف لسه. دوس "إضافة صنف" وابدأ بعدد الكراتين.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center justify-between border-t border-line bg-surface-2 px-3 py-2">
+          <Button sm onClick={addLine}><Plus size={14} /> إضافة صنف</Button>
+          <span className="text-[13px] text-muted">إجمالي الأصناف <b className="num text-ink">{money(invSub(inv))}</b></span>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-2">
+        {block.map((m) => <div key={m} className="flex items-start gap-2 rounded-control border border-bad/30 bg-bad-bg px-3 py-2 text-[13.5px] font-medium text-bad"><Ban size={16} className="mt-0.5 shrink-0" />{m}</div>)}
+        {warn.map((m) => <div key={m} className="flex items-start gap-2 rounded-control border border-warn/30 bg-warn-bg px-3 py-2 text-[13.5px] text-warn"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{m}</div>)}
+      </div>
+    </Modal>
+  );
+}

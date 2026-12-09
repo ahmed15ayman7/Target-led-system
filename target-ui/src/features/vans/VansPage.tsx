@@ -1,3 +1,4 @@
+import { useSession } from "@/state/session";
 import { useState } from "react";
 import { Truck, Receipt, Wallet, CreditCard, ArrowLeftRight, MapPin, Plus, Pencil, Download, Undo2 } from "lucide-react";
 import { Button, Card, Chip, PageHeader, Tile, Table, Td, Th, Empty } from "@/components/ui";
@@ -9,7 +10,8 @@ import { fmt0, money, TODAY } from "@/lib/format";
 
 export function VansPage() {
   const { db } = useDB();
-  const vans = Object.entries(db.vans).filter(([, v]) => v.active);
+  const me = useSession()?.user;
+  const vans = Object.entries(db.vans).filter(([id, v]) => v.active && (me?.role !== "driver" || id === me.vanId));
   const [sel, setSel] = useState(vans[0]?.[0] ?? "");
   const [modal, setModal] = useState<"load" | "return" | "log" | "edit" | "new" | null>(null);
   const cur = vans.find(([id]) => id === sel) ?? vans[0];

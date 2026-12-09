@@ -1,4 +1,4 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toNum } from "@/lib/format";
@@ -91,7 +91,16 @@ export function Modal({ title, onClose, children, footer, wide }: { title: React
 }
 
 /* ---------- Table ---------- */
-export const Table = ({ children }: { children: ReactNode }) => <div className="scroll-x"><table className="num w-full border-collapse text-[14px]">{children}</table></div>;
+/** On a phone each row becomes a card: header texts are copied onto the cells as data-label (see index.css). */
+export function Table({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLTableElement>(null);
+  useLayoutEffect(() => {
+    const t = ref.current; if (!t) return;
+    const heads = [...(t.tHead?.rows[0]?.cells ?? [])].map((h) => h.textContent || "");
+    t.querySelectorAll("tbody tr").forEach((r) => [...(r as HTMLTableRowElement).cells].forEach((c, i) => { if (heads[i]) c.dataset.label = heads[i]; }));
+  });
+  return <div className="scroll-x"><table ref={ref} className="num stack w-full border-collapse text-[14px]">{children}</table></div>;
+}
 export const Th = ({ children, n, className }: { children?: ReactNode; n?: boolean; className?: string }) => <th className={cn("whitespace-nowrap bg-surface-2 px-4 py-2.5 text-[12.5px] font-semibold text-muted", n ? "text-end" : "text-start", className)}>{children}</th>;
 export const Td = ({ children, n, className, colSpan }: { children?: ReactNode; n?: boolean; className?: string; colSpan?: number }) => <td colSpan={colSpan} className={cn("border-t border-line-2 px-4 py-3 align-middle", n && "text-end", className)}>{children}</td>;
 

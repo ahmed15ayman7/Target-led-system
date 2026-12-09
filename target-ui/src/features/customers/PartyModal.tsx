@@ -3,6 +3,7 @@ import { Button, ConfirmButton, Field, Input, Modal, NumInput, Select } from "@/
 import { useDB } from "@/state/store";
 import { useToast } from "@/state/toast";
 import type { Party, PartyType } from "@/lib/types";
+import { METHOD_LABEL } from "@/lib/rules";
 
 const TYPES: Record<PartyType, string> = { customer: "عميل", factory: "المصنع", supplier: "مورد" };
 const digits = (s: string) => s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
@@ -26,6 +27,17 @@ export function PartyModal({ id, type = "customer", onClose, onSaved }: { id?: s
         {cust && <Field label="المحل"><Input value={p.shop ?? ""} onChange={(e) => set({ shop: e.target.value })} /></Field>}
         <Field label="الموبايل" hint={dup ? "الرقم ده متسجّل لعميل تاني" : undefined}><Input dir="ltr" inputMode="tel" value={p.phone} onChange={(e) => set({ phone: digits(e.target.value) })} /></Field>
         <Field label="المنطقة"><Input value={p.area} onChange={(e) => set({ area: e.target.value })} /></Field>
+        {!cust && (
+          <div className="sm:col-span-2">
+            <div className="mb-1 text-[12.5px] font-semibold text-muted">بيانات التحويل (إنستاباي / فودافون كاش / بنك)</div>
+            {(p.methods ?? []).map((m, i) => (
+              <div key={i} className="mb-2 flex gap-2">
+                <Select className="w-40" value={m.method} onChange={(e) => set({ methods: p.methods!.map((x, k) => (k === i ? { ...x, method: e.target.value as typeof m.method } : x)) })}>{Object.entries(METHOD_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+                <Input dir="ltr" value={m.number} onChange={(e) => set({ methods: p.methods!.map((x, k) => (k === i ? { ...x, number: e.target.value } : x)) })} />
+                <Button sm aria-label="حذف" onClick={() => set({ methods: p.methods!.filter((_, k) => k !== i) })}>×</Button>
+              </div>))}
+            <Button sm onClick={() => set({ methods: [...(p.methods ?? []), { method: "instapay", number: "" }] })}>+ رقم تحويل</Button>
+          </div>)}
         {cust && <Field label="العنوان" className="sm:col-span-2"><Input value={p.address ?? ""} onChange={(e) => set({ address: e.target.value })} /></Field>}
         <Field label="رصيد افتتاحي"><NumInput value={p.opening} onChange={(v) => set({ opening: v })} /></Field>
         {cust && <Field label="الدفع"><Select value={p.credit ? "credit" : "cash"} onChange={(e) => set({ credit: e.target.value === "credit" })}><option value="cash">كاش فقط</option><option value="credit">آجل مسموح</option></Select></Field>}

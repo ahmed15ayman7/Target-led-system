@@ -3,7 +3,7 @@ import { Package, ArrowLeftRight, Factory, ClipboardCheck } from "lucide-react";
 import { TransferModal, CountModal, SupplierInvoiceModal } from "./modals";
 import { Bar, Button, Card, Chip, Empty, PageHeader, Pill, Table, Td, Th, Tile } from "@/components/ui";
 import { useDB } from "@/state/store";
-import { locations, packagingStock, stockAt, stockTotal } from "@/lib/rules";
+import { locations, packagingStock, stockAt, stockTotal, productList } from "@/lib/rules";
 import { fmt0 } from "@/lib/format";
 import { productImage } from "@/lib/productImage";
 
@@ -12,7 +12,7 @@ export function StockPage() {
   const [loc, setLoc] = useState("all"); const [tab, setTab] = useState<"products" | "pack">("products");
   const [modal, setModal] = useState<"move" | "count" | "receive" | null>(null);
   const locs = locations(db);
-  const prods = Object.entries(db.products).filter(([, p]) => p.active);
+  const prods = productList(db).filter(([, p]) => p.active);
   const q = (id: string) => (loc === "all" ? stockTotal(db, id) : stockAt(db, loc, id));
   const total = prods.reduce((s, [id]) => s + q(id), 0);
   const low = prods.filter(([id, p]) => q(id) < p.minStock).length;

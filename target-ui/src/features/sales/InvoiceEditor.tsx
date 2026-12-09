@@ -1,10 +1,11 @@
+import { useSession } from "@/state/session";
 import { useMemo, useState } from "react";
 import { Plus, Trash2, AlertTriangle, Ban } from "lucide-react";
 import { Button, Field, Input, Modal, NumInput, Select, Pill } from "@/components/ui";
 import { useDB } from "@/state/store";
 import { useToast } from "@/state/toast";
 import { addDays, fmt0, money, TODAY, r2 } from "@/lib/format";
-import { checkSale, invNet, invSub, locations, locName, nextNo, openInvoices, partyBalance, stockAt } from "@/lib/rules";
+import { checkSale, invNet, invSub, locations, locName, nextNo, openInvoices, partyBalance, stockAt, productList } from "@/lib/rules";
 import type { Invoice, InvoiceLine } from "@/lib/types";
 import type { Prefill } from "@/state/dialogs";
 import { PartyModal } from "@/features/customers/PartyModal";
@@ -16,10 +17,11 @@ export function InvoiceEditor({ onClose, partyId: initParty, prefill, edit }: { 
   const { db, act } = useDB();
   const toast = useToast();
   const custs = Object.entries(db.parties).filter(([, p]) => p.type === "customer");
-  const prods = Object.entries(db.products).filter(([, p]) => p.active && p.wholesalePrice > 0);
+  const prods = productList(db).filter(([, p]) => p.active && p.wholesalePrice > 0);
   const e = edit?.inv;
   const [partyId, setParty] = useState(e?.partyId ?? initParty ?? custs[0]?.[0] ?? "");
-  const [location, setLoc] = useState(e?.location ?? lastLoc());
+  const me = useSession()?.user; const driverVan = me?.role === "driver" ? me.vanId : undefined;
+  const [location, setLoc] = useState(driverVan ?? e?.location ?? lastLoc());
   const [payType, setPay] = useState<"cash" | "credit">(e?.payType ?? "cash");
   const [date, setDate] = useState(edit?.id ? e!.date : TODAY);
   const [due, setDue] = useState(e?.dueDate ?? "");
@@ -68,7 +70,7 @@ export function InvoiceEditor({ onClose, partyId: initParty, prefill, edit }: { 
           </div>
         </Field>
         <Field label="التاريخ"><Input type="date" value={date} onChange={(ev) => setDate(ev.target.value)} /></Field>
-        <Field label="البيع من"><Select value={location} onChange={(ev) => setLoc(ev.target.value)}>{locations(db).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select></Field>
+        <Field label="البيع من"><Select value={location} disabled={!!driverVan} onChange={(ev) => setLoc(ev.target.value)}>{locations(db).filter((l) => !driverVan || l.id === driverVan).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select></Field>
       </div>
 
       {party && (

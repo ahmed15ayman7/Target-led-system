@@ -24,3 +24,13 @@
   #print-sheet, #print-sheet * { visibility: visible; }
   #print-sheet { position: absolute; inset: 0; width: 100%; border: 0; }
 }
+
+@media (max-width: 640px) {
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack tr { margin: 10px; width: auto; padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  table.stack td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border: 0; border-bottom: 1px dashed var(--line-2); text-align: end; }
+  table.stack td:last-child { border-bottom: 0; }
+  table.stack td::before { content: attr(data-label); color: var(--muted); font-size: 12px; font-weight: 600; text-align: start; }
+  table.stack td:empty { display: none; }
+}

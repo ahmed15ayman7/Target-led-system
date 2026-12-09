@@ -7,7 +7,7 @@ import { fmt0, money, r2, TODAY } from "@/lib/format";
 import { locations, packagingStock, stockAt } from "@/lib/rules";
 import type { InvoiceLine } from "@/lib/types";
 
-const sorted = <T,>(o: Record<string, T>) => Object.entries(o).sort(([a], [b]) => a.localeCompare(b));
+const sorted = <T,>(o: Record<string, T>) => Object.entries(o).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
 
 /** Load / return / move between locations (docs/02 §9). */
 export function TransferModal({ from: f0 = "main", to: t0, onClose }: { from?: string; to?: string; onClose: () => void }) {
@@ -80,7 +80,7 @@ export function SupplierInvoiceModal({ kind, onClose }: { kind: "factory" | "pac
     <Modal wide title={kind === "factory" ? "استلام من المصنع" : "فاتورة تغليف"} onClose={onClose} footer={<>
       <span className="me-auto text-[13px] text-muted">الإجمالي <b className="num font-display text-[18px] text-ink">{money(total)}</b></span>
       <Button onClick={onClose}>رجوع</Button>
-      <Button v="primary" disabled={!lines.length || !partyId} onClick={() => { const no = `${kind === "factory" ? "F" : "K"}-${String(Object.values(db.invoices).filter((i) => i.type === kind).length + 1).padStart(4, "0")}`; act.put("invoices", null, { type: kind, no, date, partyId, location: "main", lines, status: "new" }); toast(`اتحفظت فاتورة ${no}`); onClose(); }}>حفظ</Button></>}>
+      <Button v="primary" disabled={!lines.length || !partyId} onClick={() => { const no = `${kind === "factory" ? "F" : "K"}-${String(Object.values(db.invoices).filter((i) => i.type === kind).length + 1).padStart(4, "0")}`; act.put("invoices", null, { type: kind, no, date, partyId, location: "main", lines, status: "new", ...(kind === "factory" ? { receivedConfirmed: false } : {}) }); toast(`اتحفظت فاتورة ${no}`); onClose(); }}>حفظ</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="الجهة"><Select value={partyId} onChange={(e) => setParty(e.target.value)}>{parties.map(([id, p]) => <option key={id} value={id}>{p.name}</option>)}</Select></Field>
         <Field label="التاريخ"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>

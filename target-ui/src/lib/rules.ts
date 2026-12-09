@@ -10,12 +10,23 @@ export const invSub = (i: Invoice) => r2(i.lines.reduce((s, l) => s + (l.total ?
 export const invNet = (i: Invoice) => r2(invSub(i) - (i.discount || 0));
 export const invCartons = (i: Invoice) => i.lines.reduce((s, l) => s + (l.cartons || 0), 0);
 
-export function unitCost(db: DB, p: Product) {
-  const b = db.packaging[p.boxId], c = db.packaging[p.cartonId];
-  return (p.factoryPrice || 0) + (b?.price || 0) + (c ? c.price / (p.perCarton || 1) : 0);
+/** docs/02 §2 + the live system: unit cost = factory price + box + carton ÷ pieces, and *unknown*
+ *  (null) when the box or the carton is missing or unpriced — never a number that assumes free packaging. */
+export function costParts(db: DB, p: Product) {
+  const box = db.packaging[p.boxId]?.price || 0, carton = db.packaging[p.cartonId]?.price || 0;
+  const known = box > 0 && carton > 0;
+  const share = known ? r2(box + carton / (p.perCarton || 1)) : null;
+  return { box: box || null, carton: carton || null, share, unit: share === null ? null : r2((p.factoryPrice || 0) + share), known };
 }
-export const profitPerPiece = (db: DB, p: Product) => p.wholesalePrice - unitCost(db, p);
-export const margin = (db: DB, p: Product) => { const c = unitCost(db, p); return c ? profitPerPiece(db, p) / c : 0; };
+/** cost used for sums; falls back to the factory price when packaging is unknown (callers flag it) */
+export const unitCost = (db: DB, p: Product) => costParts(db, p).unit ?? (p.factoryPrice || 0);
+export const profitPerPiece = (db: DB, p: Product) => { const c = costParts(db, p).unit; return c === null ? null : p.wholesalePrice - c; };
+/** profit as a percent of COST (markup), the way his price list shows it */
+export const margin = (db: DB, p: Product) => { const c = costParts(db, p).unit, pr = profitPerPiece(db, p); return c && pr !== null ? pr / c : null; };
+
+/** catalogue order: by product code (p01, p02, …) everywhere */
+export const byCode = <T extends { code?: string }>(a: [string, T], b: [string, T]) => (a[1].code ?? a[0]).localeCompare(b[1].code ?? b[0], "en", { numeric: true });
+export const productList = (db: DB) => Object.entries(db.products).sort(byCode);
 
 export const locations = (db: DB) => [{ id: "main", name: "المخزن الرئيسي" }, ...Object.entries(db.vans).filter(([, v]) => v.active).map(([id, v]) => ({ id, name: v.name }))];
 export const locName = (db: DB, id?: string) => (id === "main" || !id ? "المخزن الرئيسي" : db.vans[id]?.name ?? id);
@@ -27,7 +38,7 @@ export function stockAt(db: DB, loc: string, pid: string) {
     if (!live(i)) continue;
     const there = (i.location || "main") === loc;
     for (const l of i.lines) if (l.ref === pid) {
-      if (i.type === "factory" && there) n += l.qty;
+      if (i.type === "factory" && there && i.receivedConfirmed !== false) n += l.received ?? l.qty;
       if (i.type === "sale" && there) n -= l.qty;
     }
   }
@@ -47,7 +58,7 @@ export function packagingStock(db: DB, kid: string) {
     if (!live(i)) continue;
     for (const l of i.lines) {
       if (i.type === "pack" && l.ref === kid) n += l.qty;
-      if (i.type === "factory") {
+      if (i.type === "factory" && i.receivedConfirmed !== false) {
         const p = db.products[l.ref]; if (!p) continue;
         if (p.boxId === kid) n -= l.qty;
         if (p.cartonId === kid) n -= l.cartons || Math.ceil(l.qty / (p.perCarton || 1));
@@ -96,7 +107,7 @@ export const lastDealing = (db: DB, id: string) => {
   return ds.sort().pop();
 };
 
-export interface DayData { sales: number; cash: number; credit: number; collected: number; expenses: number; netCash: number; invoices: number; cost: number }
+export interface DayData { sales: number; cash: number; credit: number; collected: number; expenses: number; netCash: number; invoices: number; cost: number; costUnknown: boolean }
 export function dayData(db: DB, from: string, to = from): DayData {
   const inR = (d: string) => d >= from && d <= to;
   const sales = Object.values(db.invoices).filter((i) => i.type === "sale" && live(i) && inR(i.date));
@@ -104,8 +115,9 @@ export function dayData(db: DB, from: string, to = from): DayData {
   const total = r2(sales.reduce((s, i) => s + invNet(i), 0));
   const collected = r2(Object.values(db.payments).filter((y) => db.parties[y.partyId]?.type === "customer" && inR(y.date)).reduce((s, y) => s + y.amount, 0));
   const expenses = r2(Object.values(db.expenses).filter((e) => inR(e.date)).reduce((s, e) => s + e.amount, 0));
-  const cost = r2(sales.reduce((s, i) => s + i.lines.reduce((a, l) => a + l.qty * unitCost(db, db.products[l.ref] ?? ({} as Product)), 0), 0));
-  return { sales: total, cash, credit: r2(total - cash), collected, expenses, netCash: r2(collected - expenses), invoices: sales.length, cost };
+  const cost = r2(sales.reduce((s, i) => s + i.lines.reduce((a, l) => a + l.qty * unitCost(db, db.products[l.ref]), 0), 0));
+  const costUnknown = sales.some((i) => i.lines.some((l) => db.products[l.ref] && !costParts(db, db.products[l.ref]).known));
+  return { sales: total, cash, credit: r2(total - cash), collected, expenses, netCash: r2(collected - expenses), invoices: sales.length, cost, costUnknown };
 }
 
 export const nextNo = (db: DB, type: Invoice["type"]) => {
@@ -128,4 +140,21 @@ export function checkSale(db: DB, inv: Invoice, party?: Party) {
   }
   if (party && openInvoices(db, inv.partyId).some((o) => o.overdue)) warn.push("العميل عليه فواتير متأخرة.");
   return { block, warn };
+}
+
+const METHOD_LABEL = { instapay: "إنستاباي", vodafone_cash: "فودافون كاش", bank: "تحويل بنكي", other: "تحويل" } as const;
+export { METHOD_LABEL };
+const dm = (iso?: string) => { if (!iso) return ""; const [y, m, d] = iso.slice(0, 10).split("-"); return `${+d}/${+m}/${y}`; };
+
+/** The WhatsApp text for a supplier document: no customer wording, his transfer numbers, what is still owed. */
+export function purchaseMessage(db: DB, id: string, company: string) {
+  const inv = db.invoices[id], party = db.parties[inv.partyId];
+  const paid = Object.values(db.payments).filter((y) => y.invoiceId === id).reduce((s, y) => s + y.amount, 0);
+  const rows = [`*${company}*`, `فاتورة شراء رقم ${inv.no} · ${dm(inv.date)}`, `المورد: ${party?.name ?? ""}`, "—————"];
+  for (const l of inv.lines) rows.push(`${l.name} | ${l.cartons ? l.cartons + " كرتونة · " : ""}${l.qty} قطعة × ${l.price} = ${l.total}`);
+  rows.push("—————");
+  if (inv.discount) rows.push(`خصم: ${inv.discount}`);
+  rows.push(`الإجمالي: ${invNet(inv)}`, `المدفوع على الفاتورة: ${paid}`, `الباقي على الفاتورة: ${r2(invNet(inv) - paid)}`, `إجمالي المستحق للمورد: ${partyBalance(db, inv.partyId)}`);
+  if (party?.methods?.length) rows.push("—————", "تحويلات المورد:", ...party.methods.map((m) => `${METHOD_LABEL[m.method]}: ${m.number}`));
+  return rows.join("\n");
 }

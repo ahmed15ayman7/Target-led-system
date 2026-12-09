@@ -1,3 +1,4 @@
+import { productList } from "@/lib/rules";
 import { useEffect, useMemo, useState } from "react";
 import { Search, ShoppingCart, Minus, Plus, MessageCircle, Copy, ShieldCheck, Truck, Boxes, ArrowRight } from "lucide-react";
 import { Facets } from "@/components/Facets";
@@ -19,7 +20,7 @@ export function StorePage() {
   const [cust, setCust] = useState(() => stored("tg-info", { name: "", phone: "", area: "", note: "" }));
   useEffect(() => { try { localStorage.setItem("tg-cart", JSON.stringify(cart)); localStorage.setItem("tg-info", JSON.stringify(cust)); } catch { /* ignore */ } }, [cart, cust]);
 
-  const items = useMemo(() => Object.entries(db.products).filter(([, p]) => p.inStore && p.active && p.wholesalePrice > 0 && (g === "all" || p.group === g) && (p.name + watt(p)).includes(q)), [db, g, q]);
+  const items = useMemo(() => productList(db).filter(([, p]) => p.inStore && p.active && p.wholesalePrice > 0 && (g === "all" || p.group === g) && (p.name + watt(p)).includes(q)), [db, g, q]);
   const lines = Object.entries(cart).filter(([, c]) => c > 0).map(([id, c]) => ({ id, c, p: db.products[id] }));
   const cartons = lines.reduce((s, l) => s + l.c, 0);
   const total = lines.reduce((s, l) => s + l.c * l.p.perCarton * l.p.wholesalePrice, 0);

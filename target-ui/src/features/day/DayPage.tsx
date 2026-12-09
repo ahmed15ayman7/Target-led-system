@@ -30,7 +30,7 @@ export function DayPage() {
         <Tile label="كاش" value={money(d.cash)} /><Tile label="آجل" value={money(d.credit)} />
         <Tile label="التحصيل" value={money(d.collected)} /><Tile label="المصاريف" value={money(d.expenses)} />
         <Tile label="صافي النقدية" tone={d.netCash >= 0 ? "good" : "bad"} value={money(d.netCash)} />
-        <Tile label="ربح تقريبي" value={money(r2(d.sales - d.cost))} sub="مبيعات − تكلفة" />
+        <Tile label="ربح تقريبي" value={d.costUnknown ? "غير معروف" : money(r2(d.sales - d.cost))} sub={d.costUnknown ? "فيه صنف من غير سعر تغليف" : "مبيعات − تكلفة"} />
       </div>
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <Card title="فواتير اليوم" flush>

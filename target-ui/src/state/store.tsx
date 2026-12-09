@@ -1,14 +1,21 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import seed from "@/data/seed.json";
-import type { DB, Expense, Invoice, Order, Party, Payment, Product } from "@/lib/types";
+import type { DB, Expense, Invoice, Order, Party, Payment, PriceRow, Product } from "@/lib/types";
 import { TODAY } from "@/lib/format";
 
 const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 
 type Coll = Exclude<keyof DB, "settings">;
-const KEY = "tg-db";
+const KEY = "tg-db3";
+/** dev accounts of the live system (docs/deploy.md §4); the demo password is for the mock only */
+const USERS = {
+  "u-1": { name: "المالك", phone: "01000000001", password: "target1234", role: "owner", active: true },
+  "u-2": { name: "المحاسب", phone: "01000000002", password: "target1234", role: "accountant", active: true },
+  "u-3": { name: "أمين المخزن", phone: "01000000003", password: "target1234", role: "warehouse", active: true },
+  "u-4": { name: "مندوب تجريبي", phone: "01000000004", password: "target1234", role: "driver", vanId: "van-1", active: true },
+};
 const load = (): DB => {
-  const base = { orders: {}, adjustments: {}, vandays: {}, quotes: {}, ...structuredClone(seed) } as unknown as DB;
+  const base = { orders: {}, adjustments: {}, vandays: {}, quotes: {}, prices: {}, users: USERS, ...structuredClone(seed) } as unknown as DB;
   try { const s = localStorage.getItem(KEY); if (s) return { ...base, ...JSON.parse(s) }; } catch { /* storage blocked: stay in memory */ }
   return base;
 };
@@ -18,6 +25,8 @@ export interface Actions {
   put<C extends Coll>(c: C, id: string | null, v: DB[C][string]): string;
   remove(c: Coll, id: string): void;
   reset(): void;
+  /** a price change is a new history row; the product keeps only the current value */
+  setPrice(productId: string, kind: PriceRow["kind"], price: number, opts?: { confirmed?: boolean; source?: string }): void;
   saveInvoice(inv: Invoice, paid: number, id?: string): string;
   cycleStatus(id: string): void;
   cancelInvoice(id: string): void;
@@ -40,6 +49,13 @@ export function DBProvider({ children }: { children: ReactNode }) {
     return {
       put(c, id, v) { const k = id ?? uid(c[0]); up((d) => ({ ...d, [c]: { ...d[c], [k]: v } })); return k; },
       remove(c, id) { up((d) => { const { [id]: _gone, ...rest } = d[c] as Record<string, unknown>; return { ...d, [c]: rest }; }); },
+      setPrice(productId, kind, price, { confirmed = false, source = "typed" } = {}) {
+        up((d) => {
+          const p = d.products[productId];
+          const patch = kind === "factory" ? { factoryPrice: price } : { wholesalePrice: price, priceConfirmed: confirmed };
+          return { ...d, products: { ...d.products, [productId]: { ...p, ...patch } }, prices: { ...d.prices, [uid("pr")]: { productId, kind, price, date: TODAY, source, confirmed } } };
+        });
+      },
       reset() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } setDb(load()); },
       saveInvoice(inv, paid, id) {
         const key = id ?? uid("s");

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { packagingStock, partyBalance, openInvoices, dayData, checkSale } from "./rules.ts";
+import { packagingStock, partyBalance, openInvoices, dayData, checkSale, stockTotal, costParts } from "./rules.ts";
 import type { DB } from "./types.ts";
 
 const db = { adjustments: {}, ...JSON.parse(readFileSync(new URL("../data/seed.json", import.meta.url), "utf8")) } as DB;
@@ -19,6 +19,17 @@ test("FIFO flags the old credit invoice as overdue", () => {
 test("credit is blocked for a cash-only customer", () => {
   const inv = { type: "sale", no: "S-9", date: "2026-12-09", partyId: "c-demo2", payType: "credit", lines: [] } as const;
   assert.equal(checkSale(db, { ...inv, lines: [] }, db.parties["c-demo2"]).block.length, 1);
+});
+
+test("an unconfirmed factory receipt is not in stock until confirmed", () => {
+  const before = stockTotal(db, "p01");
+  const un = { ...db, invoices: { ...db.invoices, "f-0001": { ...db.invoices["f-0001"], receivedConfirmed: false } } } as DB;
+  assert.ok(stockTotal(un, "p01") < before);
+  assert.equal(partyBalance(un, "v-factory"), 19575); // money owed does not wait for the count
+});
+test("cost is unknown without a box or carton price", () => {
+  assert.equal(costParts(db, db.products["p09"]).known, false);
+  assert.equal(costParts(db, db.products["p01"]).known, true);
 });
 
 import { parseOrder } from "./orders.ts";

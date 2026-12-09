@@ -41,9 +41,9 @@ export function HomePage() {
       <h2 className="mb-3 mt-8 font-display text-[16px] font-bold text-muted">الشهر ده</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Tile label="مبيعات الشهر" value={money(m.sales)} sub={`${m.invoices} فاتورة`} />
-        <Tile label="مجمل الربح" value={money(gross)} sub="بعد تكلفة المصنع والتغليف" />
+        <Tile label="مجمل الربح" value={m.costUnknown ? "غير معروف" : money(gross)} sub={m.costUnknown ? "فيه صنف من غير سعر تغليف" : "بعد تكلفة المصنع والتغليف"} />
         <Tile label="مصاريف الشهر" value={money(m.expenses)} />
-        <Tile label="صافي الربح" tone={gross - m.expenses >= 0 ? "good" : "bad"} value={money(gross - m.expenses)} sub="بعد المصاريف" />
+        <Tile label="صافي الربح" tone={m.costUnknown ? undefined : gross - m.expenses >= 0 ? "good" : "bad"} value={m.costUnknown ? "غير معروف" : money(gross - m.expenses)} sub="بعد المصاريف" />
         <Tile label="ليك عند العملاء" tone="accent" value={money(owedToUs)} />
         <Tile label="عليك للمصنع والموردين" value={money(owedSuppliers)} />
       </div>

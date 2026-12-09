@@ -18,7 +18,11 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const today = todayCairo();
   const ym = month && /^\d{4}-\d{2}$/.test(month) ? month : today.slice(0, 7);
   const from = ym + '-01';
-  const to = ym + '-31';
+  // the last day of the month as written, not a fixed 31: November has 30 and
+  // '2026-11-31' is not a date Postgres will accept
+  const [yy, mm] = ym.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+  const to = `${ym}-${String(lastDay).padStart(2, '0')}`;
 
   const [expenses, vans] = await Promise.all([loadExpenses(db, { from, to }), loadVans(db, true)]);
   const vanMap = new Map(vans.map((v) => [v.id, v.name]));

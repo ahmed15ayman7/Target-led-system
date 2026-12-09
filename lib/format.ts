@@ -50,6 +50,16 @@ export function todayCairo(): string {
   return parts;
 }
 
+/** A timestamptz → Cairo wall-clock "11:17 م", the shape the price list header shows. */
+export function clockCairo(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(new Date(iso));
+  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0) % 24;
+  const m = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  return `${((h + 11) % 12) + 1}:${m} ${h < 12 ? 'ص' : 'م'}`;
+}
+
 export function addDays(iso: string, days: number): string {
   const d = new Date(iso + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + days);

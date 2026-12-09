@@ -34,16 +34,19 @@ export default function PricesView({
   costs,
   packaging,
   canEdit,
+  lastUpdate,
 }: {
   products: Product[];
   costs: Record<string, ProductCost>;
   packaging: Record<string, Packaging>;
   canEdit: boolean;
+  /** the newest price change already on record, so the header has a real time before he types */
+  lastUpdate?: string | null;
 }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [committed, setCommitted] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(lastUpdate ?? null);
   const [saving, setSaving] = useState(0);
 
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});

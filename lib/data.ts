@@ -1,3 +1,4 @@
+import { clockCairo } from '@/lib/format';
 import type { Db } from '@/lib/supabase/data';
 import type {
   Expense, InvoiceLine, InvoiceRow, Packaging, Party, Payment, PaymentMethod, Product, Role,
@@ -51,6 +52,16 @@ export async function loadProductCosts(db: Db): Promise<Record<string, ProductCo
 
 export async function loadPackaging(db: Db): Promise<Packaging[]> {
   return ok<Packaging[]>(await db.from('packaging').select('*').order('code'), 'packaging');
+}
+
+/** When the newest price change on record was made, as Cairo wall-clock, for the price list header. */
+export async function loadLastPriceChange(db: Db): Promise<string | null> {
+  const rows = ok<{ created_at: string }[]>(
+    await db.from('product_prices').select('created_at').order('created_at', { ascending: false }).limit(1),
+    'product_prices',
+  );
+  const iso = rows[0]?.created_at;
+  return iso ? clockCairo(iso) : null;
 }
 
 export async function loadVans(db: Db, onlyActive = false): Promise<Van[]> {

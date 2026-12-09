@@ -1,5 +1,5 @@
 import { requireRole } from '@/lib/auth';
-import { loadPackaging, loadProductCosts, loadProducts } from '@/lib/data';
+import { loadLastPriceChange, loadPackaging, loadProductCosts, loadProducts } from '@/lib/data';
 import { Card, Empty, Tile } from '@/components/ui';
 import PricesView from '@/components/PricesView';
 
@@ -7,10 +7,11 @@ export const dynamic = 'force-dynamic';
 
 export default async function ProductsPage() {
   const auth = await requireRole(['owner', 'accountant', 'warehouse']);
-  const [products, costs, packagingRows] = await Promise.all([
+  const [products, costs, packagingRows, lastUpdate] = await Promise.all([
     loadProducts(auth.db, auth.profile.role),
     loadProductCosts(auth.db),
     loadPackaging(auth.db),
+    loadLastPriceChange(auth.db),
   ]);
   // the box and carton prices belong to the packaging items, so the price list edits them by id
   const packaging = Object.fromEntries(packagingRows.map((k) => [k.id, k]));
@@ -37,7 +38,7 @@ export default async function ProductsPage() {
         {products.length === 0 ? (
           <Empty title="مفيش أصناف">ضيف أصناف من الإعدادات.</Empty>
         ) : (
-          <PricesView products={products} costs={costs} packaging={packaging} canEdit={canEdit} />
+          <PricesView products={products} costs={costs} packaging={packaging} canEdit={canEdit} lastUpdate={lastUpdate} />
         )}
       </Card>
     </>

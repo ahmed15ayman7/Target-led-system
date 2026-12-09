@@ -38,6 +38,8 @@ export async function loadProductCosts(db: Db): Promise<Record<string, ProductCo
       unit_cost: r.unit_cost === null ? null : Number(r.unit_cost),
       wholesale_price: Number(r.wholesale_price ?? 0),
       profit_pct: r.profit_pct === null ? null : Number(r.profit_pct),
+      profit_piece: r.profit_piece === null ? null : Number(r.profit_piece),
+      carton_price: r.carton_price === null ? null : Number(r.carton_price),
     };
   }
   return map;

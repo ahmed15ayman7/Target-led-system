@@ -169,5 +169,10 @@ export type ProductCost = {
   unit_cost: number | null;
   cost_known: boolean;
   wholesale_price: number;
+  /** profit per piece in pounds */
+  profit_piece: number | null;
+  /** markup on cost, whole percent: (sell - cost) / cost */
   profit_pct: number | null;
+  /** selling price of a full carton = wholesale per piece x pieces per carton */
+  carton_price: number | null;
 };

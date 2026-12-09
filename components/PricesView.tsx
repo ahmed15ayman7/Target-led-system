@@ -2,15 +2,22 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { setPackagingPrice, setProductPrice } from '@/app/actions';
+import { setFactoryPrice, setProductPrice } from '@/app/actions';
 import { money, num } from '@/lib/format';
 import type { Product, ProductCost } from '@/lib/types';
 
 /**
- * The price list. Two things drive a product's profit and both live outside the
- * product row: the box that goes on every piece and the carton divided over the
- * pieces inside it. They are the packaging items the product is linked to, so
- * editing one here moves every product that uses it, and the header says so.
+ * His price list. Nine columns, right to left: code, product, pieces per carton,
+ * factory price, packaging per piece, cost, wholesale per piece, profit per piece,
+ * carton price.
+ *
+ * Two numbers are typed: the factory price and the wholesale price. Everything else is
+ * worked out by the database view, including the packaging share (box + carton divided
+ * over the pieces) and the carton price (wholesale x pieces). Profit is markup on cost,
+ * in pounds and as a whole percent, which is what his mock shows.
+ *
+ * No save buttons: an edit commits when the field is left or Enter is pressed. A price
+ * still marked مؤقت stays marked, and clicking that pill confirms it.
  */
 export default function PricesView({
   products,
@@ -26,57 +33,33 @@ export default function PricesView({
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const [packDraft, setPackDraft] = useState<Record<string, string>>({});
 
-  const save = (p: Product, confirmed: boolean) => {
-    const value = draft[p.id] !== undefined ? num(draft[p.id]) : Number(p.wholesale_price);
-    if (!(value > 0)) {
-      setError('السعر لازم يكون أكبر من صفر.');
-      return;
-    }
-    setError(null);
-    setToast(null);
-    start(async () => {
-      const res = await setProductPrice({
-        product_id: p.id,
-        price: value,
-        confirmed,
-        source: confirmed ? 'owner-confirmed' : 'temporary',
-      });
-      if (!res.ok) {
-        setError(res.error ?? 'مش قادر أحفظ السعر.');
-        return;
-      }
-      setToast(`${p.name}: السعر اتحفظ${confirmed ? ' ومؤكد' : ' كمؤقت'}.`);
-      setDraft((d) => {
-        const next = { ...d };
-        delete next[p.id];
-        return next;
-      });
-      router.refresh();
-    });
-  };
-
-  const savePack = (p: Product, which: 'piece' | 'carton') => {
-    const key = p.id + ':' + which;
-    const id = which === 'piece' ? p.box_id : p.carton_id;
-    if (!id) return;
-    const raw = packDraft[key];
+  const commitPrice = (p: Product, field: 'factory' | 'wholesale', raw: string) => {
+    const key = p.id + ':' + field;
+    const current = field === 'factory' ? Number(p.factory_price) : Number(p.wholesale_price);
     const value = num(raw);
-    if (raw === undefined || raw === '' || !(value >= 0)) {
-      setError('سعر التغليف لازم يكون صفر أو أكبر.');
+    if (raw.trim() === '' || !Number.isFinite(value) || value === current) return;
+    if (field === 'wholesale' && !(value > 0)) {
+      setError('سعر الجملة لازم يكون أكبر من صفر.');
+      return;
+    }
+    if (field === 'factory' && value < 0) {
+      setError('سعر المصنع مش ممكن يكون بالسالب.');
       return;
     }
     setError(null);
     setToast(null);
     start(async () => {
-      const res = await setPackagingPrice({ packaging_id: id, price: value });
+      const res =
+        field === 'factory'
+          ? await setFactoryPrice({ product_id: p.id, price: value })
+          : await setProductPrice({ product_id: p.id, price: value, confirmed: false, source: 'temporary' });
       if (!res.ok) {
-        setError(res.error ?? 'مش قادر أحفظ سعر التغليف.');
+        setError(res.error ?? 'مش قادر أحفظ.');
         return;
       }
-      setToast(`${p.name}: سعر ${which === 'piece' ? 'العلبة' : 'الكرتونة'} اتحفظ على التغليف نفسه، وكل صنف بيستخدمه اتحدّث.`);
-      setPackDraft((d) => {
+      setToast(`${p.name}: اتحفظ.`);
+      setDraft((d) => {
         const next = { ...d };
         delete next[key];
         return next;
@@ -85,32 +68,63 @@ export default function PricesView({
     });
   };
 
-  const packCell = (p: Product, which: 'piece' | 'carton', label: string) => {
-    const c = costs[p.id];
-    const current = which === 'piece' ? c?.pack_cost_piece : c?.pack_cost_carton;
-    const id = which === 'piece' ? p.box_id : p.carton_id;
-    if (!id) {
+  const confirmPrice = (p: Product) => {
+    setError(null);
+    setToast(null);
+    start(async () => {
+      const res = await setProductPrice({
+        product_id: p.id,
+        price: Number(p.wholesale_price),
+        confirmed: true,
+        source: 'owner-confirmed',
+      });
+      if (!res.ok) {
+        setError(res.error ?? 'مش قادر أأكد السعر.');
+        return;
+      }
+      setToast(`${p.name}: السعر اتأكد.`);
+      router.refresh();
+    });
+  };
+
+  const field = (p: Product, which: 'factory' | 'wholesale', label: string) => {
+    const key = p.id + ':' + which;
+    const value = which === 'factory' ? Number(p.factory_price) : Number(p.wholesale_price);
+    if (!canEdit) {
       return (
-        <td data-label={label}>
-          <span className="sub">مش مربوط بتغليف</span>
+        <td className="n" data-label={label}>
+          {value ? money(value) : '—'}
         </td>
       );
     }
-    if (!canEdit) return <td className="n" data-label={label}>{current === null || current === undefined ? '—' : money(current)}</td>;
-    const key = p.id + ':' + which;
     return (
       <td data-label={label}>
         <input
-          value={packDraft[key] ?? (current === null || current === undefined ? '' : String(current))}
+          value={draft[key] ?? (value ? String(value) : '')}
           inputMode="decimal"
-          style={{ width: 64 }}
-          placeholder="؟"
-          title="اكتب السعر واطلع من الخانة، أو دوس Enter"
+          style={{ width: 82 }}
           disabled={pending}
-          onChange={(e) => setPackDraft((d) => ({ ...d, [key]: e.target.value }))}
-          onBlur={() => { if (packDraft[key] !== undefined) savePack(p, which); }}
-          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+          title="اكتب السعر واطلع من الخانة، أو دوس Enter"
+          onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+          onBlur={(e) => commitPrice(p, which, e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+          }}
         />
+        {which === 'wholesale' && p.wholesale_price_confirmed === false ? (
+          <div style={{ marginTop: 4 }}>
+            <button
+              type="button"
+              className="pill warn"
+              style={{ border: 0, cursor: 'pointer' }}
+              disabled={pending}
+              title="السعر لسه مؤقت، دوس عشان تأكده"
+              onClick={() => confirmPrice(p)}
+            >
+              مؤقت
+            </button>
+          </div>
+        ) : null}
       </td>
     );
   };
@@ -121,100 +135,71 @@ export default function PricesView({
       {toast ? <div className="alert ok">{toast}</div> : null}
 
       <p className="sub" style={{ marginTop: 0 }}>
-        تكلفة القطعة = سعر المصنع + سعر العلبة + (سعر الكرتونة ÷ عدد القطع في الكرتونة). سعر العلبة
-        والكرتونة بيتحفظ على التغليف نفسه، فأي صنف بيستخدم نفس العلبة أو الكرتونة بيتحرك معاه. لو صنف
-        مش مربوط بتغليف أو التغليف من غير سعر، التكلفة والربح بيتكتبوا «غير معروف» بدل ما يتحسبوا صفر.
+        السعر بيتحفظ لوحده لما تطلع من الخانة أو تدوس Enter. تكلفة القطعة = سعر المصنع + تغليف
+        القطعة، والتغليف = سعر العلبة + (سعر الكرتونة ÷ عدد القطع في الكرتونة). الربح نسبة على
+        التكلفة. سعر الكرتونة = سعر الجملة للقطعة × عدد القطع.
       </p>
 
       <div className="tbl-wrap cards">
         <table>
           <thead>
             <tr>
-              <th>الكود</th>
+              <th>كود</th>
               <th style={{ minWidth: 170 }}>الصنف</th>
+              <th className="n">قطعة/كرتونة</th>
               <th className="n">سعر المصنع</th>
-              <th className="n">تغليف / قطعة</th>
-              <th className="n">تغليف / كرتونة</th>
-              <th className="n">تكلفة القطعة</th>
-              <th className="n">سعر الجملة</th>
-              <th className="n">الربح</th>
-              {canEdit ? <th /> : null}
+              <th className="n">تغليف/قطعة</th>
+              <th className="n">التكلفة</th>
+              <th className="n">سعر الجملة للقطعة</th>
+              <th className="n">ربح القطعة</th>
+              <th className="n">سعر الكرتونة</th>
             </tr>
           </thead>
           <tbody>
             {products.map((p) => {
               const c = costs[p.id];
-              const wholesale = Number(p.wholesale_price);
-              const factory = Number(p.factory_price);
-              const confirmed = p.wholesale_price_confirmed !== false;
               const known = c?.cost_known === true;
+              const confirmed = p.wholesale_price_confirmed !== false;
               return (
                 <tr key={p.id}>
-                  <td className="code" data-label="الكود">{p.code}</td>
+                  <td className="code" data-label="كود">{p.code}</td>
                   <td data-label="الصنف" style={{ minWidth: 170 }}>
                     {p.name}
-                    <div className="sub" style={{ whiteSpace: 'nowrap' }}>
-                      {p.per_carton ? `${p.per_carton} / كرتونة` : 'بدون كرتونة'}
-                      {p.in_store ? ' · في المتجر' : ''}
-                    </div>
+                    {p.in_store ? <div className="sub" style={{ whiteSpace: 'nowrap' }}>في المتجر</div> : null}
                   </td>
-                  <td className="n" data-label="سعر المصنع">{factory ? money(factory) : '—'}</td>
-                  {packCell(p, 'piece', 'تغليف / قطعة')}
-                  {packCell(p, 'carton', 'تغليف / كرتونة')}
-                  <td className="n" data-label="تكلفة القطعة">
-                    {known && c?.unit_cost !== null && c?.unit_cost !== undefined ? (
-                      <>
-                        {money(c.unit_cost)}
-                        <div className="sub">
-                          تغليف {money(Number(c.pack_cost ?? 0))}
-                        </div>
-                      </>
+                  <td className="n" data-label="قطعة/كرتونة">{p.per_carton ? p.per_carton : '—'}</td>
+                  {field(p, 'factory', 'سعر المصنع')}
+                  <td className="n" data-label="تغليف/قطعة">
+                    {known && c?.pack_cost !== null && c?.pack_cost !== undefined ? (
+                      money(c.pack_cost)
                     ) : (
                       <span className="pill warn">غير معروف</span>
                     )}
                   </td>
-                  <td className="n" data-label="سعر الجملة">
-                    {canEdit ? (
-                      <input
-                        value={draft[p.id] ?? String(wholesale || '')}
-                        inputMode="decimal"
-                        style={{ width: 90 }}
-                        onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))}
-                      />
-                    ) : wholesale ? (
-                      money(wholesale)
-                    ) : (
-                      '—'
-                    )}
-                    <div style={{ marginTop: 4 }}>
-                      {confirmed ? <span className="pill ok">مؤكد</span> : <span className="pill warn">مؤقت</span>}
-                    </div>
+                  <td className="n" data-label="التكلفة">
+                    <b>{known && c?.unit_cost !== null && c?.unit_cost !== undefined ? money(c.unit_cost) : '—'}</b>
                   </td>
-                  <td className="n" data-label="الربح">
-                    {known && c?.profit_pct !== null && c?.profit_pct !== undefined ? (
-                      c.profit_pct + '%'
-                    ) : (
-                      <span className="pill warn">غير معروف</span>
-                    )}
-                  </td>
-                  {canEdit ? (
-                    <td>
-                      <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        <button className="btn sm" disabled={pending} onClick={() => save(p, false)}>
-                          حفظ مؤقت
-                        </button>
-                        <button className="btn sm primary" disabled={pending} onClick={() => save(p, true)}>
-                          تأكيد
-                        </button>
+                  {field(p, 'wholesale', 'سعر الجملة للقطعة')}
+                  <td className="n" data-label="ربح القطعة">
+                    {known && c?.profit_piece !== null && c?.profit_piece !== undefined ? (
+                      <span className="pill ok" style={{ whiteSpace: 'nowrap' }}>
+                        {money(c.profit_piece)}
+                        {c.profit_pct !== null && c.profit_pct !== undefined ? ` · ${c.profit_pct}%` : ''}
                       </span>
-                    </td>
-                  ) : null}
+                    ) : (
+                      <span className="pill warn">غير معروف</span>
+                    )}
+                  </td>
+                  <td className="n" data-label="سعر الكرتونة">
+                    {c?.carton_price ? money(c.carton_price) : '—'}
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+
     </>
   );
 }

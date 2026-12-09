@@ -278,6 +278,23 @@ export async function deleteVanLog(id: string): Promise<ActionResult> {
   }
 }
 
+/** Factory price per piece, typed straight into the price list. */
+export async function setFactoryPrice(payload: { product_id: string; price: number }): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    if (auth.profile.role !== 'owner' && auth.profile.role !== 'accountant') {
+      return { ok: false, error: 'مش مسموح لك تعدّل سعر المصنع.' };
+    }
+    const { error } = await auth.db.rpc('set_factory_price', {
+      p: { product_id: payload.product_id, price: payload.price },
+    });
+    if (error) throw new Error(error.message);
+    return done(['/products', '/home', '/day', '/stock']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 /** The packaging cost behind a product's box or carton. Shared by every product
  *  that uses that packaging item, so this moves all of them at once. */
 export async function setPackagingPrice(payload: {

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
+import PackPriceCell from '@/components/PackPriceCell';
 import { fmt0, money } from '@/lib/format';
 import { loadPackStock, loadPackaging, loadProducts, loadStock, loadVans } from '@/lib/data';
 import { Card, Empty, Pill } from '@/components/ui';
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function StockPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   // Warehouse and the office only: a driver's stock is on his van screen.
   const auth = await requireRole(['owner', 'accountant', 'warehouse']);
+  const canEditPack = auth.profile.role === 'owner' || auth.profile.role === 'accountant';
   const db = auth.db;
   const { tab } = await searchParams;
   const view = tab === 'main' || tab === 'vans' ? tab : 'total';
@@ -119,7 +121,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                     <td data-label="الكود" className="code">{k.code}</td>
                     <td data-label="الخامة">{k.name}</td>
                     <td data-label="النوع">{k.kind === 'box' ? 'علبة' : k.kind === 'carton' ? 'كرتونة' : 'أخرى'}</td>
-                    <td data-label="السعر" className="n">{money(k.price)}</td>
+                    <td data-label="السعر" className="n">
+                      <PackPriceCell id={k.id} price={Number(k.price)} name={k.name} canEdit={canEditPack} />
+                    </td>
                     <td data-label="الرصيد" className="n">{fmt0(q)}</td>
                     <td data-label="الحد الأدنى" className="n">{fmt0(k.min_stock)}</td>
                     <td>{q < Number(k.min_stock) ? <Pill tone="warn">ناقص</Pill> : null}</td>

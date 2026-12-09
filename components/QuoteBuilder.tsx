@@ -116,6 +116,29 @@ export default function QuoteBuilder({
   };
   const sig = JSON.stringify(body);
 
+  // The untouched screen is not a statement: opening the page must not take a Q number.
+  const pristineSig = JSON.stringify({
+    date: today,
+    valid_days: 10,
+    party_id: null,
+    customer: { name: '', phone: '', area: '' },
+    lines: active
+      .filter((p) => Number(p.wholesale_price) > 0)
+      .map((p) => ({
+        product_id: p.id,
+        code: p.code,
+        name: p.name,
+        group: p.group || 'other',
+        perCarton: Number(p.per_carton) || 1,
+        price: Number(p.wholesale_price),
+        cartons: 0,
+      })),
+    with_qty: false,
+    discount: 0,
+    note: '',
+    total: 0,
+  });
+
   const mergeRow = (row: SavedQuote) =>
     setRows((rs) => {
       const i = rs.findIndex((r) => r.id === row.id);
@@ -145,6 +168,7 @@ export default function QuoteBuilder({
       return;
     }
     if (sig === lastSig.current) return;
+    if (sig === pristineSig) return;
     if (lines.length === 0 && !name.trim()) return;
     const t = setTimeout(async () => {
       setSaving(true);

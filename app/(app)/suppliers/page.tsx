@@ -105,7 +105,7 @@ export default async function SuppliersPage() {
                       )}
                     </td>
                     <td>
-                      <Link className="btn sm" href={`/sales/${inv.id}`}>
+                      <Link className="btn sm" href={`/purchases/${inv.id}`}>
                         عرض
                       </Link>
                     </td>

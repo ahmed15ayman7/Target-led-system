@@ -43,7 +43,7 @@ async function rpc(fn: string, payload: Record<string, unknown>) {
 export async function saveSale(payload: Record<string, unknown>): Promise<ActionResult> {
   try {
     const id = await rpc('save_sale_invoice', payload);
-    return done(['/sales', '/home', '/day', '/customers', '/credit', '/stock', '/vans', '/orders'], id ?? undefined);
+    return done(['/sales', '/purchases', '/home', '/day', '/customers', '/credit', '/stock', '/vans', '/orders'], id ?? undefined);
   } catch (e) {
     return fail(e);
   }
@@ -65,7 +65,7 @@ export async function setInvoiceCancelled(id: string, cancelled: boolean): Promi
     const auth = await requireAuth();
     const { error } = await auth.db.from('invoices').update({ status: cancelled ? 'cancelled' : 'new' }).eq('id', id);
     if (error) throw new Error(error.message);
-    return done(['/sales', '/home', '/day', '/customers', '/credit', '/stock', '/vans', '/suppliers']);
+    return done(['/sales', '/purchases', '/home', '/day', '/customers', '/credit', '/stock', '/vans', '/suppliers']);
   } catch (e) {
     return fail(e);
   }
@@ -77,7 +77,7 @@ export async function deleteInvoice(id: string): Promise<ActionResult> {
     if (auth.profile.role !== 'owner') throw new Error('الحذف للمالك بس.');
     const { error } = await auth.db.from('invoices').delete().eq('id', id);
     if (error) throw new Error(error.message);
-    return done(['/sales', '/home', '/day', '/customers', '/credit', '/stock', '/suppliers']);
+    return done(['/sales', '/purchases', '/home', '/day', '/customers', '/credit', '/stock', '/suppliers']);
   } catch (e) {
     return fail(e);
   }

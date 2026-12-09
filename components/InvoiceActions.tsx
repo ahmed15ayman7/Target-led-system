@@ -22,6 +22,7 @@ export default function InvoiceActions(props: {
   canEdit: boolean;
   canDelete: boolean;
   balance: number;
+  purchase?: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -91,7 +92,9 @@ export default function InvoiceActions(props: {
         </button>
       ) : null}
       <span style={{ flex: 1 }} />
-      <span className="sub">رصيد الحساب الحالي: {money(props.balance)}</span>
+      <span className="sub">
+        {props.purchase ? 'المستحق للمورد' : 'رصيد الحساب الحالي'}: {money(props.balance)}
+      </span>
 
       {editing ? (
         <InvoiceEditor

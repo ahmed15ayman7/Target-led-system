@@ -132,7 +132,7 @@ export default function PricesView({
           <thead>
             <tr>
               <th>الكود</th>
-              <th>الصنف</th>
+              <th style={{ minWidth: 190 }}>الصنف</th>
               <th className="n">سعر المصنع</th>
               <th className="n">تغليف / قطعة</th>
               <th className="n">تغليف / كرتونة</th>
@@ -154,9 +154,9 @@ export default function PricesView({
               return (
                 <tr key={p.id}>
                   <td className="code" data-label="الكود">{p.code}</td>
-                  <td data-label="الصنف">
+                  <td data-label="الصنف" style={{ minWidth: 190 }}>
                     {p.name}
-                    <div className="sub">
+                    <div className="sub" style={{ whiteSpace: 'nowrap' }}>
                       {p.per_carton ? `${p.per_carton} / كرتونة` : 'بدون كرتونة'}
                       {p.in_store ? ' · في المتجر' : ''}
                     </div>

@@ -2,10 +2,10 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { savePurchase, saveSale } from '@/app/actions';
+import { savePayment, savePurchase, saveSale } from '@/app/actions';
 import { addDays, dmy, fmt, fmt0, localPhone, money, num, r2 } from '@/lib/format';
 import { invoiceTotal, lineTotal, unitCost } from '@/lib/rules';
-import type { InvoiceLine, InvoiceRow, Packaging, Party, Product, Van } from '@/lib/types';
+import type { InvoiceLine, InvoiceRow, Packaging, Party, Payment, Product, Van } from '@/lib/types';
 
 type Line = { key: string; product_id: string; cartons: string; qty: string; price: string };
 
@@ -22,8 +22,11 @@ export type EditorProps = {
   orderId?: string | null;
   presetLines?: Line[];
   overdueByParty?: Record<string, number>;
+  /** payments already recorded against this invoice (a purchase shows them, and a
+   *  purchase can take a new one from this form) */
+  payments?: Payment[];
   /** true = a purchase from a supplier: supplier wording and picker, no van, no
-   *  collection, saved through save_purchase_invoice */
+   *  sale collection, saved through save_purchase_invoice */
   purchase?: boolean;
   onClose: () => void;
 };
@@ -51,6 +54,11 @@ export default function InvoiceEditor(props: EditorProps) {
   const [method, setMethod] = useState('كاش');
   const [note, setNote] = useState(initial?.note ?? '');
   const [driver, setDriver] = useState(initial?.driver ?? '');
+  const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState('شيك');
+  const [payRef, setPayRef] = useState('');
+  const [payDate, setPayDate] = useState(props.today);
+  const [payPending, startPay] = useTransition();
   const [lines, setLines] = useState<Line[]>(
     initial
       ? initial.invoice_lines.map((l) => ({
@@ -110,6 +118,31 @@ export default function InvoiceEditor(props: EditorProps) {
   function chooseProduct(key: string, productId: string) {
     const p = productMap.get(productId);
     setLine(key, { product_id: productId, price: p ? String(p.wholesale_price ?? '') : '' });
+  }
+
+  const invoicePayments = props.payments ?? [];
+  const paidSoFar = invoicePayments.reduce((s, p) => s + Number(p.amount), 0);
+
+  function addPayment() {
+    setError(null);
+    const amount = num(payAmount);
+    if (!amount || amount <= 0) return setError('اكتب مبلغ الدفعة.');
+    if (!partyId) return setError('اختار المورد الأول.');
+    startPay(async () => {
+      const res = await savePayment({
+        party_id: partyId,
+        invoice_id: initial?.id ?? null,
+        date: payDate,
+        amount,
+        method: payMethod,
+        reference: payRef.trim() || null,
+      });
+      if (!res.ok) return setError(res.error ?? 'الدفعة ماتسجلتش.');
+      setPayAmount('');
+      setPayRef('');
+      setToast('اتسجلت الدفعة');
+      router.refresh();
+    });
   }
 
   function submit() {
@@ -419,6 +452,76 @@ export default function InvoiceEditor(props: EditorProps) {
               </>
             ) : null}
           </div>
+          {purchase ? (
+            <div style={{ marginTop: 14, border: '1px solid #dfe5ee', borderRadius: 8, padding: '10px 12px' }}>
+              <div className="sub" style={{ marginBottom: 6 }}>الدفعات على الفاتورة</div>
+              {invoicePayments.length ? (
+                <div className="tbl-wrap">
+                  <table style={{ fontSize: 13 }}>
+                    <thead>
+                      <tr>
+                        <th>التاريخ</th>
+                        <th>الطريقة</th>
+                        <th>المرجع</th>
+                        <th className="n">المبلغ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invoicePayments.map((p) => (
+                        <tr key={p.id}>
+                          <td>{dmy(p.date)}</td>
+                          <td>{p.method}</td>
+                          <td>{p.reference || '—'}</td>
+                          <td className="n">{fmt(p.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="sub">مفيش دفعات مسجلة على الفاتورة.</div>
+              )}
+              <div className="sub" style={{ marginTop: 6 }}>
+                المدفوع: {money(paidSoFar)} · الباقي: {money(r2(total - paidSoFar))}
+              </div>
+              <div className="form-row" style={{ marginTop: 8 }}>
+                <div className="field">
+                  <label>مبلغ الدفعة</label>
+                  <input
+                    inputMode="decimal"
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value)}
+                    placeholder={String(r2(total - paidSoFar))}
+                  />
+                </div>
+                <div className="field">
+                  <label>طريقة الدفع</label>
+                  <select value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
+                    {['شيك', 'كاش', 'إنستاباي', 'فودافون كاش', 'تحويل بنكي'].map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>{payMethod === 'شيك' ? 'رقم الشيك' : 'المرجع'}</label>
+                  <input value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="اختياري" />
+                </div>
+                <div className="field">
+                  <label>تاريخ الدفعة</label>
+                  <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
+                </div>
+              </div>
+              <button
+                className="btn"
+                type="button"
+                style={{ marginTop: 8 }}
+                disabled={payPending}
+                onClick={addPayment}
+              >
+                {payPending ? 'بيسجل…' : 'تسجيل الدفعة'}
+              </button>
+            </div>
+          ) : null}
         </div>
         <div className="sheet-foot">
           <button

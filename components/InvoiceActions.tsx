@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react';
 import { setInvoiceCancelled, setInvoiceStatus } from '@/app/actions';
 import InvoiceEditor from '@/components/InvoiceEditor';
 import { dmy, money } from '@/lib/format';
-import type { InvoiceLine, InvoiceRow, Packaging, Party, Product, Van } from '@/lib/types';
+import type { InvoiceLine, InvoiceRow, Packaging, Party, Payment, Product, Van } from '@/lib/types';
 
 export default function InvoiceActions(props: {
   role: string;
@@ -22,6 +22,7 @@ export default function InvoiceActions(props: {
   canEdit: boolean;
   canDelete: boolean;
   balance: number;
+  payments?: Payment[];
   purchase?: boolean;
 }) {
   const router = useRouter();
@@ -106,6 +107,7 @@ export default function InvoiceActions(props: {
           stock={props.stock}
           today={props.today}
           initial={inv}
+          payments={props.payments}
           purchase={props.purchase}
           overdueByParty={props.overdueByParty}
           onClose={() => {

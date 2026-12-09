@@ -128,6 +128,8 @@ export type Payment = {
   van_id: string | null;
   invoice_id: string | null;
   note: string | null;
+  /** cheque number or transfer reference (0017) */
+  reference: string | null;
 };
 
 export type Expense = {

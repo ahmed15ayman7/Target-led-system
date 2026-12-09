@@ -6,7 +6,7 @@ import { dmy, fmt, fmt0, localPhone, money, todayCairo } from '@/lib/format';
 import { loadCompany, loadPackaging, loadParties, loadPartyPaymentMethods, loadProducts, loadStock, loadVans } from '@/lib/data';
 import { loadOpenAll } from '@/lib/data-extra';
 import { invoiceMessage, invoiceTotal, purchaseMessage } from '@/lib/rules';
-import type { InvoiceLine, InvoiceRow, Party } from '@/lib/types';
+import type { InvoiceLine, InvoiceRow, Party, Payment } from '@/lib/types';
 import InvoiceActions from '@/components/InvoiceActions';
 
 export const dynamic = 'force-dynamic';
@@ -41,7 +41,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
       db.from('parties').select('*').eq('id', inv.party_id).maybeSingle(),
       inv.van_id ? db.from('vans').select('*').eq('id', inv.van_id).maybeSingle() : Promise.resolve({ data: null }),
       loadCompany(db),
-      db.from('payments').select('amount').eq('invoice_id', inv.id),
+      db.from('payments').select('id,date,amount,method,reference,note').eq('invoice_id', inv.id).order('date'),
       db.from('v_party_balance').select('balance').eq('party_id', inv.party_id).maybeSingle(),
       loadOpenAll(db),
       loadProducts(db, auth.profile.role),
@@ -64,7 +64,8 @@ export default async function InvoiceDetail({ id }: { id: string }) {
 
   const party = (partyRow.data ?? undefined) as Party | undefined;
   const van = (vanRow.data ?? undefined) as { name: string; driver_name: string | null } | undefined;
-  const paid = (paidRows.data ?? []).reduce((s, p) => s + Number(p.amount), 0);
+  const payments = (paidRows.data ?? []) as Payment[];
+  const paid = payments.reduce((s, p) => s + Number(p.amount), 0);
   const balance = Number(balanceRow.data?.balance ?? 0);
   const total = invoiceTotal(inv, lines);
   const rest = total - paid;
@@ -122,6 +123,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
         canEdit={canEdit}
         canDelete={auth.profile.role === 'owner'}
         balance={balance}
+        payments={payments}
         purchase={isPurchase}
       />
 
@@ -209,6 +211,38 @@ export default async function InvoiceDetail({ id }: { id: string }) {
             <span>{isPurchase ? 'المستحق للمورد' : 'رصيد الحساب الحالي'}</span>
             <b>{money(balance)}</b>
           </div>
+
+          {isPurchase ? (
+            <div style={{ marginTop: 14, border: '1px solid #dfe5ee', borderRadius: 8, padding: '8px 10px' }}>
+              <div className="sub" style={{ marginBottom: 6 }}>الدفعات على الفاتورة</div>
+              {payments.length ? (
+                <div className="tbl-wrap">
+                  <table style={{ fontSize: 13 }}>
+                    <thead>
+                      <tr>
+                        <th>التاريخ</th>
+                        <th>الطريقة</th>
+                        <th>المرجع</th>
+                        <th className="n">المبلغ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {payments.map((p) => (
+                        <tr key={p.id}>
+                          <td>{dmy(p.date)}</td>
+                          <td>{p.method}</td>
+                          <td>{p.reference || '—'}</td>
+                          <td className="n">{fmt(p.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="sub">مفيش دفعات مسجلة على الفاتورة.</div>
+              )}
+            </div>
+          ) : null}
 
           {isPurchase && paymentMethods.length ? (
             <div style={{ marginTop: 14, border: '1px solid #dfe5ee', borderRadius: 8, padding: '8px 10px' }}>

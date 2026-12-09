@@ -101,6 +101,7 @@ export async function savePayment(payload: {
   van_id?: string | null;
   invoice_id?: string | null;
   note?: string | null;
+  reference?: string | null;
 }): Promise<ActionResult> {
   try {
     const auth = await requireAuth();
@@ -112,9 +113,20 @@ export async function savePayment(payload: {
       van_id: payload.van_id ?? null,
       invoice_id: payload.invoice_id ?? null,
       note: payload.note ?? null,
+      reference: payload.reference ?? null,
     });
     if (error) throw new Error(error.message);
-    return done(['/customers', `/customers/${payload.party_id}`, '/credit', '/home', '/day', '/suppliers', '/vans']);
+    return done([
+      '/customers',
+      `/customers/${payload.party_id}`,
+      '/credit',
+      '/home',
+      '/day',
+      '/suppliers',
+      '/purchases',
+      '/sales',
+      '/vans',
+    ]);
   } catch (e) {
     return fail(e);
   }

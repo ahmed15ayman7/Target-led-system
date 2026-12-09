@@ -50,7 +50,10 @@ export default function InvoiceEditor(props: EditorProps) {
   const [payType, setPayType] = useState<'cash' | 'credit'>(initial?.pay_type ?? 'cash');
   const [dueDate, setDueDate] = useState(initial?.due_date ?? '');
   const [discount, setDiscount] = useState(initial ? String(initial.discount) : '');
-  const [paid, setPaid] = useState('');
+  // On an edit the amount already collected is the starting point, so opening an
+  // invoice and saving it again cannot quietly drop its payment.
+  const initialPaid = (props.payments ?? []).reduce((s, p) => s + Number(p.amount), 0);
+  const [paid, setPaid] = useState(initialPaid > 0 ? String(r2(initialPaid)) : '');
   const [method, setMethod] = useState('كاش');
   const [note, setNote] = useState(initial?.note ?? '');
   const [driver, setDriver] = useState(initial?.driver ?? '');
@@ -205,7 +208,17 @@ export default function InvoiceEditor(props: EditorProps) {
       driver: driver || null,
       note: note || null,
       order_id: props.orderId ?? initial?.order_id ?? null,
-      paid: partyId ? (initial ? (paid === '' ? null : paidNow) : paidNow) : 0,
+      // An empty box on a cash sale means the whole invoice was paid, which is what
+      // the sum box already shows; anything else would record a cash sale as unpaid.
+      paid: partyId
+        ? paid === ''
+          ? payType === 'cash'
+            ? total
+            : initial
+              ? null
+              : 0
+          : paidNow
+        : 0,
       method,
       lines: rows
         .filter((r) => r.product && r.qty > 0)

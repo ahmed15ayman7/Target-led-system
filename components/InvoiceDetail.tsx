@@ -5,7 +5,7 @@ import { requireAuth } from '@/lib/auth';
 import { dmy, fmt, fmt0, localPhone, money, todayCairo } from '@/lib/format';
 import { loadCompany, loadPackaging, loadParties, loadPartyPaymentMethods, loadProducts, loadStock, loadVans } from '@/lib/data';
 import { loadOpenAll } from '@/lib/data-extra';
-import { invoiceMessage, invoiceTotal } from '@/lib/rules';
+import { invoiceMessage, invoiceTotal, purchaseMessage } from '@/lib/rules';
 import type { InvoiceLine, InvoiceRow, Party } from '@/lib/types';
 import InvoiceActions from '@/components/InvoiceActions';
 
@@ -33,6 +33,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
   const { data: invoice } = await db.from('invoices').select('*, invoice_lines(*)').eq('id', id).maybeSingle();
   if (!invoice) notFound();
   const inv = invoice as InvoiceRow & { invoice_lines: InvoiceLine[] };
+  const isPurchase = inv.type !== 'sale';
   const rawLines = inv.invoice_lines ?? [];
 
   const [partyRow, vanRow, company, paidRows, balanceRow, open, products, packaging, parties, vans, stock] =
@@ -75,9 +76,20 @@ export default async function InvoiceDetail({ id }: { id: string }) {
   for (const s of stock) stockMap[`${s.van_id ?? 'main'}:${s.product_id}`] = Number(s.qty);
 
   const codeOf = new Map(products.map((p) => [p.id, p.code]));
-  const text = invoiceMessage(inv, lines, party, balance);
+  const text = isPurchase
+    ? purchaseMessage(
+        inv,
+        lines,
+        party,
+        paid,
+        rest,
+        balance,
+        paymentMethods,
+        company.legal_name,
+        company.legal_name || 'تارجت للأدوات الكهربائية',
+      )
+    : invoiceMessage(inv, lines, party, balance);
   const canEdit = auth.profile.role !== 'warehouse';
-  const isPurchase = inv.type !== 'sale';
 
   return (
     <>

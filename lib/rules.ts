@@ -151,6 +151,57 @@ export function dayTotals(input: {
   };
 }
 
+/** The purchase message for a supplier document: no customer wording, his transfer
+ *  numbers and what is still owed to him. Same plain text shape as the sale message. */
+export function purchaseMessage(
+  inv: Pick<InvoiceRow, 'no' | 'date' | 'pay_type' | 'due_date' | 'discount'>,
+  lines: InvoiceLine[],
+  party: { name?: string | null; address?: string | null; area?: string | null } | undefined,
+  paid: number,
+  rest: number,
+  balance: number,
+  methods: { method: string; number: string }[],
+  receiver: string,
+  companyName: string,
+): string {
+  const d = (iso: string | null | undefined) => {
+    if (!iso) return '';
+    const [y, m, day] = iso.slice(0, 10).split('-');
+    return `${Number(day)}/${Number(m)}/${y}`;
+  };
+  const METHOD: Record<string, string> = {
+    instapay: 'إنستاباي',
+    vodafone_cash: 'فودافون كاش',
+    bank: 'تحويل بنكي',
+    other: 'تحويل',
+  };
+  const place = [party?.address ?? party?.area].filter(Boolean).join(' · ');
+  const rows: string[] = [
+    `*${companyName}*`,
+    `فاتورة شراء رقم ${inv.no} · ${d(inv.date)}`,
+    `المورد: ${party?.name ?? ''}${place ? ' · ' + place : ''}`,
+  ];
+  if (receiver) rows.push(`المستلم: ${receiver}`);
+  rows.push(`الدفع: ${inv.pay_type === 'credit' ? 'آجل حتى ' + d(inv.due_date ?? inv.date) : 'كاش'}`);
+  rows.push('—————');
+  for (const l of lines) {
+    const cartons = Number(l.cartons) ? Number(l.cartons) + ' كرتونة · ' : '';
+    rows.push(`${l.name} | ${cartons}${Number(l.qty)} قطعة × ${Number(l.price)} = ${Number(l.total)}`);
+  }
+  rows.push('—————');
+  if (Number(inv.discount)) rows.push(`خصم: ${Number(inv.discount)}`);
+  rows.push(`الإجمالي: ${money(invoiceTotal(inv, lines))}`);
+  rows.push(`المدفوع على الفاتورة: ${money(paid)}`);
+  rows.push(`الباقي على الفاتورة: ${money(rest)}`);
+  rows.push(`إجمالي المستحق للمورد: ${money(balance)}`);
+  if (methods.length) {
+    rows.push('—————');
+    rows.push('تحويلات المورد:');
+    for (const m of methods) rows.push(`${METHOD[m.method] ?? m.method}: ${m.number}`);
+  }
+  return rows.join('\n');
+}
+
 /** The invoice message the team pastes into WhatsApp (rules §5, prototype invoiceText). */
 export function invoiceMessage(
   inv: Pick<InvoiceRow, 'no' | 'date' | 'pay_type' | 'due_date' | 'discount'>,

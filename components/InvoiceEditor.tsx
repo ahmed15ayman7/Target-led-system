@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { savePayment, savePurchase, saveSale } from '@/app/actions';
-import { addDays, dmy, fmt, fmt0, localPhone, money, num, r2 } from '@/lib/format';
+import { addDays, digits, dmy, fmt, fmt0, localPhone, money, num, r2, toE164 } from '@/lib/format';
 import { invoiceTotal, lineTotal, unitCost } from '@/lib/rules';
 import type { InvoiceLine, InvoiceRow, Packaging, Party, Payment, Product, Van } from '@/lib/types';
 
@@ -92,6 +92,31 @@ export default function InvoiceEditor(props: EditorProps) {
   const productMap = useMemo(() => new Map(props.products.map((p) => [p.id, p])), [props.products]);
   const packMap = useMemo(() => new Map(props.packaging.map((p) => [p.id, p])), [props.packaging]);
   const party = props.parties.find((p) => p.id === partyId);
+
+  // A walk-in invoice whose note carries a phone belongs to that customer when the
+  // number matches exactly one of them, whatever way it was typed (01… or +20…).
+  // Two customers on the same number stay بدون عميل rather than pick one for him.
+  const noteMatch = useMemo(() => {
+    if (purchase) return null;
+    const wanted = [
+      ...new Set(
+        (digits(note).match(/\d[\d\s-]{8,}\d/g) ?? [])
+          .map((m) => m.replace(/\D/g, ''))
+          .filter((d) => d.length >= 10 && d.length <= 15)
+          .map((d) => toE164(d)),
+      ),
+    ];
+    if (!wanted.length) return null;
+    const hits = props.parties.filter((p) =>
+      [p.phone, p.phone2].some((ph) => ph && wanted.includes(toE164(ph))));
+    return hits.length === 1 ? hits[0] : null;
+  }, [note, props.parties, purchase]);
+
+  // The picker follows the match, so he sees which customer the invoice went to
+  // before saving and can set it back to بدون عميل if he wants it nameless.
+  useEffect(() => {
+    if (noteMatch && !partyId) setPartyId(noteMatch.id);
+  }, [noteMatch, partyId]);
   const loc = vanId || 'main';
 
   const rows = lines.map((l) => {
@@ -484,6 +509,11 @@ export default function InvoiceEditor(props: EditorProps) {
               <input value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
           </div>
+          {!purchase && noteMatch && noteMatch.id === partyId ? (
+            <div className="note">
+              الفاتورة اتربطت بـ <b>{noteMatch.name}</b> من الرقم اللي في الملاحظة.
+            </div>
+          ) : null}
 
           <div className="sumbox">
             <span>إجمالي الأصناف</span>

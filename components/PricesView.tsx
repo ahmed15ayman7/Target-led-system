@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { setPackagingPrice, setProductPrice } from '@/app/actions';
-import { money, num, r2 } from '@/lib/format';
+import { money, num } from '@/lib/format';
 import type { Product, ProductCost } from '@/lib/types';
 
 /**
@@ -100,18 +100,17 @@ export default function PricesView({
     const key = p.id + ':' + which;
     return (
       <td data-label={label}>
-        <span className="inline">
-          <input
-            value={packDraft[key] ?? (current === null || current === undefined ? '' : String(current))}
-            inputMode="decimal"
-            style={{ width: 76 }}
-            placeholder="؟"
-            onChange={(e) => setPackDraft((d) => ({ ...d, [key]: e.target.value }))}
-          />
-          <button className="btn sm" disabled={pending || packDraft[key] === undefined} onClick={() => savePack(p, which)}>
-            حفظ
-          </button>
-        </span>
+        <input
+          value={packDraft[key] ?? (current === null || current === undefined ? '' : String(current))}
+          inputMode="decimal"
+          style={{ width: 64 }}
+          placeholder="؟"
+          title="اكتب السعر واطلع من الخانة، أو دوس Enter"
+          disabled={pending}
+          onChange={(e) => setPackDraft((d) => ({ ...d, [key]: e.target.value }))}
+          onBlur={() => { if (packDraft[key] !== undefined) savePack(p, which); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+        />
       </td>
     );
   };
@@ -132,12 +131,11 @@ export default function PricesView({
           <thead>
             <tr>
               <th>الكود</th>
-              <th style={{ minWidth: 190 }}>الصنف</th>
+              <th style={{ minWidth: 180 }}>الصنف</th>
               <th className="n">سعر المصنع</th>
               <th className="n">تغليف / قطعة</th>
               <th className="n">تغليف / كرتونة</th>
               <th className="n">تكلفة القطعة</th>
-              <th className="n">سعر الكرتونة</th>
               <th className="n">سعر الجملة</th>
               <th className="n">الربح</th>
               <th>الحالة</th>
@@ -154,7 +152,7 @@ export default function PricesView({
               return (
                 <tr key={p.id}>
                   <td className="code" data-label="الكود">{p.code}</td>
-                  <td data-label="الصنف" style={{ minWidth: 190 }}>
+                  <td data-label="الصنف" style={{ minWidth: 180 }}>
                     {p.name}
                     <div className="sub" style={{ whiteSpace: 'nowrap' }}>
                       {p.per_carton ? `${p.per_carton} / كرتونة` : 'بدون كرتونة'}
@@ -176,7 +174,6 @@ export default function PricesView({
                       <span className="pill warn">غير معروف</span>
                     )}
                   </td>
-                  <td className="n" data-label="سعر الكرتونة">{wholesale && p.per_carton ? money(r2(wholesale * Number(p.per_carton))) : '—'}</td>
                   <td className="n" data-label="سعر الجملة">
                     {canEdit ? (
                       <input

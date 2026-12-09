@@ -39,28 +39,20 @@ const value = 'base64-' + Buffer.from(JSON.stringify({
 
 
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ar-EG', timezoneId: 'Africa/Cairo' });
-await ctx.addCookies([{ name: `sb-${REF}-auth-token`, value, domain: 'target-led-system.vercel.app', path: '/' }]);
-const p = await ctx.newPage();
-const res = await p.goto('https://target-led-system.vercel.app/products', { waitUntil: 'networkidle', timeout: 45000 });
-const diag = await p.evaluate(() => ({
-  innerWidth: window.innerWidth,
-  tableW: document.querySelector('.tbl-wrap table')?.clientWidth,
-  thead: document.querySelector('.tbl-wrap thead') ? getComputedStyle(document.querySelector('.tbl-wrap thead')).display : null,
-  wrapW: document.querySelector('.tbl-wrap')?.clientWidth,
-  dpr: window.devicePixelRatio,
-}));
-console.log('DIAG', JSON.stringify(diag));
-const rows = await p.evaluate(() => {
-  const out = [];
-  for (const tr of document.querySelectorAll('.tbl-wrap tbody tr')) {
-    const tds = [...tr.querySelectorAll('td')].map((td) => td.innerText.replace(/\s+/g, ' ').trim());
-    out.push(tds);
-  }
-  return out;
-});
-console.log('status', res.status(), 'rows', rows.length);
-for (const r of rows) if (['p01','p03','p09','p19'].includes(r[0])) console.log(JSON.stringify(r));
-const box = p.locator('.tbl-wrap').first();
-await p.screenshot({ path: '/home/sandbox/target/.shots/live_prices_viewport.png', timeout: 45000, animations: 'disabled' });
+for (const [label, w, h] of [['desk', 1280, 900], ['phone', 390, 844]]) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, locale: 'ar-EG', timezoneId: 'Africa/Cairo' });
+  await ctx.addCookies([{ name: `sb-${REF}-auth-token`, value, domain: 'target-led-system.vercel.app', path: '/' }]);
+  const p = await ctx.newPage();
+  const res = await p.goto('https://target-led-system.vercel.app/products', { waitUntil: 'networkidle', timeout: 45000 });
+  const diag = await p.evaluate(() => {
+    const t = document.querySelector('.tbl-wrap table');
+    const nameTd = document.querySelector('.tbl-wrap tbody td[data-label="الصنف"]');
+    return { innerWidth: window.innerWidth, tableW: t?.clientWidth, nameW: nameTd?.clientWidth,
+             thead: document.querySelector('.tbl-wrap thead') ? getComputedStyle(document.querySelector('.tbl-wrap thead')).display : null,
+             docOverflow: document.documentElement.scrollWidth - window.innerWidth };
+  });
+  console.log(label, res.status(), JSON.stringify(diag));
+  await p.screenshot({ path: `/home/sandbox/target/.shots/prices_${label}.png`, timeout: 45000, animations: 'disabled' });
+  await ctx.close();
+}
 await b.close();

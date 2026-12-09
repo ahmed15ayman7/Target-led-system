@@ -86,7 +86,7 @@ export async function deleteInvoice(id: string): Promise<ActionResult> {
 export async function savePurchase(payload: Record<string, unknown>): Promise<ActionResult> {
   try {
     const id = await rpc('save_purchase_invoice', payload);
-    return done(['/suppliers', '/stock', '/home', '/day', '/products'], id ?? undefined);
+    return done(['/suppliers', '/purchases', '/stock', '/home', '/day', '/products'], id ?? undefined);
   } catch (e) {
     return fail(e);
   }

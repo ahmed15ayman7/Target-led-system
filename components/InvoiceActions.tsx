@@ -58,7 +58,7 @@ export default function InvoiceActions(props: {
       {props.phone ? (
         <a className="btn accent" href={wa} target="_blank" rel="noreferrer">واتساب</a>
       ) : null}
-      {props.canEdit && !cancelled ? (
+      {props.canEdit && !cancelled && !props.purchase ? (
         <button
           className="btn"
           type="button"
@@ -106,6 +106,7 @@ export default function InvoiceActions(props: {
           stock={props.stock}
           today={props.today}
           initial={inv}
+          purchase={props.purchase}
           overdueByParty={props.overdueByParty}
           onClose={() => {
             setEditing(false);

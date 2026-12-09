@@ -2,8 +2,8 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { saveSale } from '@/app/actions';
-import { addDays, dmy, fmt, fmt0, money, num, r2 } from '@/lib/format';
+import { savePurchase, saveSale } from '@/app/actions';
+import { addDays, dmy, fmt, fmt0, localPhone, money, num, r2 } from '@/lib/format';
 import { invoiceTotal, lineTotal, unitCost } from '@/lib/rules';
 import type { InvoiceLine, InvoiceRow, Packaging, Party, Product, Van } from '@/lib/types';
 
@@ -22,6 +22,9 @@ export type EditorProps = {
   orderId?: string | null;
   presetLines?: Line[];
   overdueByParty?: Record<string, number>;
+  /** true = a purchase from a supplier: supplier wording and picker, no van, no
+   *  collection, saved through save_purchase_invoice */
+  purchase?: boolean;
   onClose: () => void;
 };
 
@@ -35,6 +38,7 @@ export default function InvoiceEditor(props: EditorProps) {
   const [toast, setToast] = useState<string | null>(null);
 
   const initial = props.initial;
+  const purchase = Boolean(props.purchase);
   const isDriver = props.role === 'driver';
   const [partyId, setPartyId] = useState(initial?.party_id ?? '');
   const [date, setDate] = useState(initial?.date ?? props.today);
@@ -110,6 +114,34 @@ export default function InvoiceEditor(props: EditorProps) {
 
   function submit() {
     setError(null);
+    if (purchase) {
+      if (!partyId) return setError('اختار المورد الأول.');
+      const picked = rows.filter((r) => r.product && r.qty > 0);
+      if (!picked.length) return setError('ضيف صنف بكمية.');
+      const payload = {
+        id: initial?.id ?? null,
+        type: initial?.type ?? 'factory',
+        date,
+        party_id: partyId,
+        note: note || null,
+        lines: picked.map((r) => ({
+          product_id: r.product!.id,
+          name: r.product!.name,
+          cartons: num(r.cartons),
+          qty: r.qty,
+          price: r.price,
+          total: r.total,
+        })),
+      };
+      startTransition(async () => {
+        const res = await savePurchase(payload);
+        if (!res.ok) return setError(res.error ?? 'الحفظ ماتمّش.');
+        setToast('اتحفظت الفاتورة');
+        router.refresh();
+        props.onClose();
+      });
+      return;
+    }
     if (!partyId) return setError('اختار العميل الأول.');
     if (creditBlocked) return setError('العميل مش مسموح له بالآجل.');
     if (!rows.some((r) => r.product && r.qty > 0)) return setError('ضيف صنف بكمية.');
@@ -150,7 +182,15 @@ export default function InvoiceEditor(props: EditorProps) {
     <div className="overlay" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
       <div className="sheet wide">
         <header>
-          <h3>{initial ? 'تعديل فاتورة بيع' : 'فاتورة بيع جديدة'}</h3>
+          <h3>
+            {purchase
+              ? initial
+                ? 'تعديل فاتورة شراء'
+                : 'فاتورة شراء جديدة'
+              : initial
+                ? 'تعديل فاتورة بيع'
+                : 'فاتورة بيع جديدة'}
+          </h3>
           <button className="btn sm ghost x" onClick={props.onClose} type="button">إغلاق</button>
         </header>
         <div className="sheet-body">
@@ -158,11 +198,11 @@ export default function InvoiceEditor(props: EditorProps) {
 
           <div className="form-row">
             <div className="field span">
-              <label>العميل</label>
+              <label>{purchase ? 'المورد' : 'العميل'}</label>
               <select value={partyId} onChange={(e) => setPartyId(e.target.value)}>
-                <option value="">— اختار العميل —</option>
+                <option value="">{purchase ? '— اختار المورد —' : '— اختار العميل —'}</option>
                 {props.parties
-                  .filter((p) => p.type === 'customer' && p.active)
+                  .filter((p) => (purchase ? p.type !== 'customer' : p.type === 'customer') && p.active)
                   .map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -173,8 +213,13 @@ export default function InvoiceEditor(props: EditorProps) {
               </select>
               {party ? (
                 <div className="hint">
-                  {party.credit_allowed ? `آجل مسموح · حد ${money(party.credit_limit)} · ${party.credit_days || 15} يوم` : 'كاش بس (مش مسموح بالآجل)'}
-                  {overdueCount ? ` · عليه ${overdueCount} فاتورة متأخرة` : ''}
+                  {purchase
+                    ? [party.address || party.area, party.phone ? localPhone(party.phone) : '']
+                        .filter(Boolean)
+                        .join(' · ') || 'مورد'
+                    : `${party.credit_allowed ? `آجل مسموح · حد ${money(party.credit_limit)} · ${party.credit_days || 15} يوم` : 'كاش بس (مش مسموح بالآجل)'}${
+                        overdueCount ? ` · عليه ${overdueCount} فاتورة متأخرة` : ''
+                      }`}
                 </div>
               ) : null}
             </div>
@@ -184,6 +229,7 @@ export default function InvoiceEditor(props: EditorProps) {
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
 
+            {!purchase ? (
             <div className="field">
               <label>البيع من</label>
               <select
@@ -200,12 +246,16 @@ export default function InvoiceEditor(props: EditorProps) {
                 ))}
               </select>
             </div>
+            ) : null}
 
+            {!purchase ? (
             <div className="field">
               <label>المندوب</label>
               <input value={driver} onChange={(e) => setDriver(e.target.value)} placeholder="اسم المندوب" />
             </div>
+            ) : null}
 
+            {!purchase ? (
             <div className="field">
               <label>طريقة الدفع</label>
               <div className="seg">
@@ -222,8 +272,9 @@ export default function InvoiceEditor(props: EditorProps) {
                 </button>
               </div>
             </div>
+            ) : null}
 
-            {payType === 'credit' ? (
+            {!purchase && payType === 'credit' ? (
               <div className="field">
                 <label>ميعاد السداد</label>
                 <input
@@ -244,7 +295,7 @@ export default function InvoiceEditor(props: EditorProps) {
                   <th className="w-n">قطع</th>
                   <th className="w-n">سعر القطعة</th>
                   <th className="w-n">الإجمالي</th>
-                  <th className="w-n">المتاح</th>
+                  {!purchase ? <th className="w-n">المتاح</th> : null}
                   <th />
                 </tr>
               </thead>
@@ -277,13 +328,15 @@ export default function InvoiceEditor(props: EditorProps) {
                       <input inputMode="decimal" value={r.price} onChange={(e) => setLine(r.key, { price: e.target.value })} />
                     </td>
                     <td className="w-n num">{fmt(r.total)}</td>
-                    <td className="w-n num">
-                      {r.product ? (
-                        <span className={r.qty > stockOf(r.product.id) ? 'pill bad' : 'sub'}>{fmt0(stockOf(r.product.id))}</span>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
+                    {!purchase ? (
+                      <td className="w-n num">
+                        {r.product ? (
+                          <span className={r.qty > stockOf(r.product.id) ? 'pill bad' : 'sub'}>{fmt0(stockOf(r.product.id))}</span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    ) : null}
                     <td>
                       <button
                         type="button"
@@ -304,12 +357,14 @@ export default function InvoiceEditor(props: EditorProps) {
             </button>
           </div>
 
-          {overStock.length ? (
+          {!purchase && overStock.length ? (
             <div className="note warn">
               في {overStock.length} سطر الكمية أكبر من المتاح في {loc === 'main' ? 'المخزن' : 'العربية'} — هيتسجل الرصيد بالسالب.
             </div>
           ) : null}
-          {creditBlocked ? <div className="note bad">العميل مش مسموح له بالآجل. الحفظ ممنوع.</div> : null}
+          {!purchase && creditBlocked ? (
+            <div className="note bad">العميل مش مسموح له بالآجل. الحفظ ممنوع.</div>
+          ) : null}
           {payType === 'credit' && overLimit > 0 && party ? (
             <div className="note warn">
               حد الآجل {money(overLimit)} — راجع الرصيد بعد الفاتورة.
@@ -321,6 +376,7 @@ export default function InvoiceEditor(props: EditorProps) {
               <label>خصم</label>
               <input inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
             </div>
+            {!purchase ? (
             <div className="field">
               <label>المدفوع دلوقتي</label>
               <input
@@ -330,6 +386,8 @@ export default function InvoiceEditor(props: EditorProps) {
                 placeholder={payType === 'cash' ? fmt(total) : '0'}
               />
             </div>
+            ) : null}
+            {!purchase ? (
             <div className="field">
               <label>طريقة الدفع</label>
               <select value={method} onChange={(e) => setMethod(e.target.value)}>
@@ -338,6 +396,7 @@ export default function InvoiceEditor(props: EditorProps) {
                 ))}
               </select>
             </div>
+            ) : null}
             <div className="field span">
               <label>ملاحظات</label>
               <input value={note} onChange={(e) => setNote(e.target.value)} />
@@ -351,14 +410,23 @@ export default function InvoiceEditor(props: EditorProps) {
             <b>{fmt(num(discount))}</b>
             <span className="big">الإجمالي</span>
             <b className="big">{money(total)}</b>
-            <span>المدفوع</span>
-            <b>{fmt(paid === '' && payType === 'cash' ? total : paidNow)}</b>
-            <span>الباقي</span>
-            <b>{fmt(r2(total - (paid === '' && payType === 'cash' ? total : paidNow)))}</b>
+            {!purchase ? (
+              <>
+                <span>المدفوع</span>
+                <b>{fmt(paid === '' && payType === 'cash' ? total : paidNow)}</b>
+                <span>الباقي</span>
+                <b>{fmt(r2(total - (paid === '' && payType === 'cash' ? total : paidNow)))}</b>
+              </>
+            ) : null}
           </div>
         </div>
         <div className="sheet-foot">
-          <button className="btn primary" type="button" onClick={submit} disabled={pending || Boolean(creditBlocked)}>
+          <button
+            className="btn primary"
+            type="button"
+            onClick={submit}
+            disabled={pending || (!purchase && Boolean(creditBlocked))}
+          >
             {pending ? 'بيحفظ…' : 'حفظ الفاتورة'}
           </button>
           <button className="btn" type="button" onClick={props.onClose}>إلغاء</button>

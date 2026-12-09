@@ -46,7 +46,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
       loadOpenAll(db),
       loadProducts(db, auth.profile.role),
       loadPackaging(db),
-      loadParties(db, 'customer'),
+      loadParties(db),
       loadVans(db, true),
       loadStock(db),
     ]);

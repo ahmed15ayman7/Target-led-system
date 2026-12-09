@@ -44,12 +44,13 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       loadStock(db),
     ]);
 
-  // lines follow the catalogue order (his invoice sequence), not the Arabic alphabet
-  const orderOf = new Map(products.map((p, i) => [p.id, i]));
+  // lines follow the product code (p01, p02, ...), the order he asked for everywhere
+  const codeForLine = new Map(products.map((p) => [p.id, p.code]));
   const lines = rawLines.slice().sort((a, b) => {
-    const ai = orderOf.get(a.product_id ?? '') ?? Number.MAX_SAFE_INTEGER;
-    const bi = orderOf.get(b.product_id ?? '') ?? Number.MAX_SAFE_INTEGER;
-    return ai !== bi ? ai - bi : a.name.localeCompare(b.name, 'ar');
+    const ac = codeForLine.get(a.product_id ?? '') ?? '';
+    const bc = codeForLine.get(b.product_id ?? '') ?? '';
+    if (ac !== bc) return ac < bc ? -1 : 1;
+    return a.name.localeCompare(b.name, 'ar');
   });
 
   const party = (partyRow.data ?? undefined) as Party | undefined;

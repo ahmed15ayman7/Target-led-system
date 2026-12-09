@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toNum } from "@/lib/format";
@@ -60,7 +60,10 @@ export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cn(inp, "pe-8", className)} />;
 /** numeric input accepting Arabic-Indic digits */
 export function NumInput({ value, onChange, className, ...p }: { value: number; onChange: (n: number) => void; className?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
-  return <input {...p} inputMode="decimal" dir="ltr" value={value || value === 0 ? String(value) : ""} onChange={(e) => onChange(toNum(e.target.value))} className={cn(inp, "num text-end", className)} />;
+  const [text, setText] = useState(String(value));
+  // keep what the user typed ("21.") while editing; resync only when the value changes from outside
+  useEffect(() => { if (toNum(text) !== value) setText(String(value)); }, [value]); // eslint-disable-line
+  return <input {...p} inputMode="decimal" dir="ltr" value={text} onChange={(e) => { setText(e.target.value); onChange(toNum(e.target.value)); }} className={cn(inp, "num text-end", className)} />;
 }
 export const Field = ({ label, children, className, hint }: { label: string; children: ReactNode; className?: string; hint?: ReactNode }) => (
   <label className={cn("block", className)}><span className="mb-1 block text-[12.5px] font-semibold text-muted">{label}</span>{children}{hint && <span className="mt-1 block text-[12px] text-muted">{hint}</span>}</label>
@@ -111,7 +114,6 @@ export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: Re
   );
 }
 /** two-press delete: "متأكد؟ دوس تاني" */
-import { useState } from "react";
 export function ConfirmButton({ label, onConfirm, ...p }: { label: string; onConfirm: () => void } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick">) {
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 3000); return () => clearTimeout(t); }, [armed]);

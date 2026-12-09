@@ -2,8 +2,8 @@
  * Pure business rules (docs/02-business-rules.md). Nothing here is stored:
  * stock and balances are always derived from movements, exactly like the SQL views.
  */
-import type { DB, Invoice, Party, Product } from "./types";
-import { r2, TODAY, addDays } from "./format";
+import type { DB, Invoice, Party, Product } from "./types.ts";
+import { r2, TODAY, addDays } from "./format.ts";
 
 export const live = (i: Invoice) => i.status !== "cancelled";
 export const invSub = (i: Invoice) => r2(i.lines.reduce((s, l) => s + (l.total ?? l.qty * l.price), 0));

@@ -3,7 +3,6 @@ import { Moon, Sun, Store, LogOut } from "lucide-react";
 import { Facets } from "@/components/Facets";
 import { logoWhite } from "@/assets/images";
 import { cn } from "@/lib/utils";
-import { go } from "@/lib/router";
 import { NAV } from "./nav";
 
 export function AppShell({ page, children }: { page: string; children: ReactNode }) {
@@ -63,4 +62,3 @@ export function AppShell({ page, children }: { page: string; children: ReactNode
     </div>
   );
 }
-export const goBack = () => go("home");

@@ -3,8 +3,7 @@ import { Button, Card, Pill, PageHeader, Tile, Empty } from "@/components/ui";
 import { useDB } from "@/state/store";
 import { useDialogs } from "@/state/dialogs";
 import { dayData, customers, openInvoices, partyBalance, stockAt, stockTotal, invNet, live } from "@/lib/rules";
-import { dayName, dmy, fmt0, money, TODAY } from "@/lib/format";
-import { r2 } from "@/lib/format";
+import { dayName, dmy, fmt0, money, r2, TODAY } from "@/lib/format";
 import { go } from "@/lib/router";
 
 export function HomePage() {
@@ -62,8 +61,7 @@ export function HomePage() {
         <Card title="العربيات النهارده" actions={<Button v="ghost" sm onClick={() => go("vans")}>التفاصيل</Button>} flush>
           {Object.entries(db.vans).map(([id, v]) => {
             const pcs = Object.keys(db.products).reduce((s, pid) => s + Math.max(0, stockAt(db, id, pid)), 0);
-            const sales = dayData(db, TODAY); const vs = Object.values(db.invoices).filter((i) => i.location === id && i.date === TODAY && live(i)).reduce((s, i) => s + invNet(i), 0);
-            void sales;
+            const vs = Object.values(db.invoices).filter((i) => i.location === id && i.date === TODAY && live(i)).reduce((s, i) => s + invNet(i), 0);
             return (
               <div key={id} className="flex items-center gap-3 border-t border-line-2 px-5 py-3.5 first:border-0">
                 <span className="grid size-10 place-items-center rounded-control bg-info-bg text-brand dark:text-link"><Truck size={18} /></span>

@@ -3,7 +3,7 @@ import { Plus, Trash2, AlertTriangle, Ban } from "lucide-react";
 import { Button, Field, Input, Modal, NumInput, Select, Pill } from "@/components/ui";
 import { useDB } from "@/state/store";
 import { useToast } from "@/state/toast";
-import { addDays, fmt0, money, TODAY, toNum, r2 } from "@/lib/format";
+import { addDays, fmt0, money, TODAY, r2 } from "@/lib/format";
 import { checkSale, invNet, invSub, locations, locName, nextNo, openInvoices, partyBalance, stockAt } from "@/lib/rules";
 import type { Invoice, InvoiceLine } from "@/lib/types";
 
@@ -23,11 +23,11 @@ export function InvoiceEditor({ onClose, partyId: initParty }: { onClose: () => 
   const party = db.parties[partyId];
   const no = useMemo(() => nextNo(db, "sale"), [db]);
 
-  const addLine = () => { const [id, p] = prods[0]; setLines((l) => [...l, mk(id, 1)]); void p; };
-  const mk = (ref: string, cartons: number): InvoiceLine => {
+    const mk = (ref: string, cartons: number): InvoiceLine => {
     const p = db.products[ref]; const qty = cartons * p.perCarton;
     return { ref, name: p.name, cartons, qty, price: p.wholesalePrice, total: r2(qty * p.wholesalePrice) };
   };
+  const addLine = () => setLines((l) => [...l, mk(prods[0][0], 1)]);
   const patch = (i: number, f: Partial<InvoiceLine>) => setLines((ls) => ls.map((l, k) => {
     if (k !== i) return l;
     let n = { ...l, ...f };
@@ -94,7 +94,7 @@ export function InvoiceEditor({ onClose, partyId: initParty }: { onClose: () => 
                   </td>
                   <td className="p-2"><NumInput className="w-20" value={l.cartons} onChange={(v) => patch(i, { cartons: v })} /></td>
                   <td className="p-2"><NumInput className="w-24" value={l.qty} onChange={(v) => patch(i, { qty: v, cartons: Math.round((v / db.products[l.ref].perCarton) * 100) / 100 })} /></td>
-                  <td className="p-2"><NumInput className="w-24" value={l.price} onChange={(v) => patch(i, { price: toNum(v) })} /></td>
+                  <td className="p-2"><NumInput className="w-24" value={l.price} onChange={(v) => patch(i, { price: v })} /></td>
                   <td className="p-2 pt-4 text-end font-bold">{money(l.total)}</td>
                   <td className="p-2"><button aria-label="حذف السطر" onClick={() => setLines((ls) => ls.filter((_, k) => k !== i))} className="rounded p-2 text-muted hover:bg-bad-bg hover:text-bad"><Trash2 size={16} /></button></td>
                 </tr>

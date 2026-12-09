@@ -131,14 +131,13 @@ export default function PricesView({
           <thead>
             <tr>
               <th>الكود</th>
-              <th style={{ minWidth: 180 }}>الصنف</th>
+              <th style={{ minWidth: 170 }}>الصنف</th>
               <th className="n">سعر المصنع</th>
               <th className="n">تغليف / قطعة</th>
               <th className="n">تغليف / كرتونة</th>
               <th className="n">تكلفة القطعة</th>
               <th className="n">سعر الجملة</th>
               <th className="n">الربح</th>
-              <th>الحالة</th>
               {canEdit ? <th /> : null}
             </tr>
           </thead>
@@ -152,7 +151,7 @@ export default function PricesView({
               return (
                 <tr key={p.id}>
                   <td className="code" data-label="الكود">{p.code}</td>
-                  <td data-label="الصنف" style={{ minWidth: 180 }}>
+                  <td data-label="الصنف" style={{ minWidth: 170 }}>
                     {p.name}
                     <div className="sub" style={{ whiteSpace: 'nowrap' }}>
                       {p.per_carton ? `${p.per_carton} / كرتونة` : 'بدون كرتونة'}
@@ -187,6 +186,9 @@ export default function PricesView({
                     ) : (
                       '—'
                     )}
+                    <div style={{ marginTop: 4 }}>
+                      {confirmed ? <span className="pill ok">مؤكد</span> : <span className="pill warn">مؤقت</span>}
+                    </div>
                   </td>
                   <td className="n" data-label="الربح">
                     {known && c?.profit_pct !== null && c?.profit_pct !== undefined ? (
@@ -195,15 +197,14 @@ export default function PricesView({
                       <span className="pill warn">غير معروف</span>
                     )}
                   </td>
-                  <td data-label="الحالة">{confirmed ? <span className="pill ok">مؤكد</span> : <span className="pill warn">مؤقت</span>}</td>
                   {canEdit ? (
                     <td>
-                      <span className="inline">
+                      <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                         <button className="btn sm" disabled={pending} onClick={() => save(p, false)}>
                           حفظ مؤقت
                         </button>
                         <button className="btn sm primary" disabled={pending} onClick={() => save(p, true)}>
-                          حفظ وتأكيد
+                          تأكيد
                         </button>
                       </span>
                     </td>

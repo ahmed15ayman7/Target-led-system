@@ -18,3 +18,9 @@
   .scroll-x { overflow-x: auto; scrollbar-width: thin; }
   .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 }
+
+@media print {
+  body * { visibility: hidden; }
+  #print-sheet, #print-sheet * { visibility: visible; }
+  #print-sheet { position: absolute; inset: 0; width: 100%; border: 0; }
+}

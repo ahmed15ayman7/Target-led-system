@@ -3,7 +3,6 @@ import { DBProvider } from "@/state/store";
 import { ToastProvider } from "@/state/toast";
 import { DialogProvider } from "@/state/dialogs";
 import { useRoute } from "@/lib/router";
-import { NAV } from "@/app/nav";
 import { HomePage } from "@/features/home/HomePage";
 import { SalesPage } from "@/features/sales/SalesPage";
 import { CustomersPage, CustomerProfile } from "@/features/customers/CustomersPage";
@@ -14,16 +13,19 @@ import { ExpensesPage } from "@/features/expenses/ExpensesPage";
 import { SuppliersPage } from "@/features/suppliers/SuppliersPage";
 import { VansPage } from "@/features/vans/VansPage";
 import { StorePage } from "@/features/store/StorePage";
-import { ComingSoon } from "@/features/ComingSoon";
+import { DayPage } from "@/features/day/DayPage";
+import { OrdersPage } from "@/features/orders/OrdersPage";
+import { QuotePage } from "@/features/quote/QuotePage";
+import { UsersPage } from "@/features/users/UsersPage";
 
 function Router() {
   const { page, arg } = useRoute();
   if (page === "store") return <StorePage />;
-  const title = NAV.flatMap((g) => g.items).find((i) => i.id === page)?.label ?? "";
   const view = {
     home: <HomePage />, sales: <SalesPage />, customers: <CustomersPage />, customer: <CustomerProfile id={arg} />, credit: <CreditPage />,
     stock: <StockPage />, products: <ProductsPage />, expenses: <ExpensesPage />, suppliers: <SuppliersPage />, vans: <VansPage />,
-  }[page as string] ?? <ComingSoon title={title || "الشاشة"} />;
+    day: <DayPage />, orders: <OrdersPage />, quote: <QuotePage />, users: <UsersPage />,
+  }[page as string] ?? <HomePage />;
   return <AppShell page={page}>{view}</AppShell>;
 }
 export default function App() {

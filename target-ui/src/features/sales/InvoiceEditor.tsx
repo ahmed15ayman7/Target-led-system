@@ -6,8 +6,9 @@ import { useToast } from "@/state/toast";
 import { addDays, fmt0, money, TODAY, r2 } from "@/lib/format";
 import { checkSale, invNet, invSub, locations, locName, nextNo, openInvoices, partyBalance, stockAt } from "@/lib/rules";
 import type { Invoice, InvoiceLine } from "@/lib/types";
+import type { Prefill } from "@/state/dialogs";
 
-export function InvoiceEditor({ onClose, partyId: initParty }: { onClose: () => void; partyId?: string }) {
+export function InvoiceEditor({ onClose, partyId: initParty, prefill }: { onClose: () => void; partyId?: string; prefill?: Prefill }) {
   const { db, act } = useDB();
   const toast = useToast();
   const custs = Object.entries(db.parties).filter(([, p]) => p.type === "customer");
@@ -19,14 +20,14 @@ export function InvoiceEditor({ onClose, partyId: initParty }: { onClose: () => 
   const [due, setDue] = useState("");
   const [discount, setDisc] = useState(0);
   const [paidTouched, setPaidTouched] = useState<number | null>(null);
-  const [lines, setLines] = useState<InvoiceLine[]>([]);
+  const [lines, setLines] = useState<InvoiceLine[]>(() => prefill?.lines.filter((l) => db.products[l.ref]).map((l) => mk(l.ref, l.cartons)) ?? []);
   const party = db.parties[partyId];
   const no = useMemo(() => nextNo(db, "sale"), [db]);
 
-    const mk = (ref: string, cartons: number): InvoiceLine => {
+  function mk(ref: string, cartons: number): InvoiceLine {
     const p = db.products[ref]; const qty = cartons * p.perCarton;
     return { ref, name: p.name, cartons, qty, price: p.wholesalePrice, total: r2(qty * p.wholesalePrice) };
-  };
+  }
   const addLine = () => setLines((l) => [...l, mk(prods[0][0], 1)]);
   const patch = (i: number, f: Partial<InvoiceLine>) => setLines((ls) => ls.map((l, k) => {
     if (k !== i) return l;
@@ -43,7 +44,7 @@ export function InvoiceEditor({ onClose, partyId: initParty }: { onClose: () => 
   const bal = partyBalance(db, partyId), open = openInvoices(db, partyId);
   const canSave = lines.length > 0 && !block.length && !!partyId;
 
-  const save = () => { act.saveInvoice(inv, paid); toast(`اتحفظت فاتورة ${no}`); onClose(); };
+  const save = () => { const id = act.saveInvoice(inv, paid); if (prefill) act.setOrder(prefill.orderId, { status: "converted", invoiceId: id }); toast(`اتحفظت فاتورة ${no}`); onClose(); };
 
   return (
     <Modal wide title={<span>فاتورة بيع جديدة <Pill v="info" className="ms-2 align-middle">{no}</Pill></span>} onClose={onClose}

@@ -16,7 +16,6 @@ export function AppShell({ page, children }: { page: string; children: ReactNode
         {on && !mobile && <span className="absolute inset-y-2 end-0 w-1 rounded-s bg-accent" />}
         <it.icon size={18} strokeWidth={1.8} className={on ? "text-accent" : ""} />
         {it.label}
-        {!it.ready && !mobile && <span className="ms-auto text-[10.5px] font-medium text-white/40">قريباً</span>}
       </a>
     );
   };

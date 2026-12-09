@@ -20,3 +20,11 @@ test("credit is blocked for a cash-only customer", () => {
   const inv = { type: "sale", no: "S-9", date: "2026-12-09", partyId: "c-demo2", payType: "credit", lines: [] } as const;
   assert.equal(checkSale(db, { ...inv, lines: [] }, db.parties["c-demo2"]).block.length, 1);
 });
+
+import { parseOrder } from "./orders.ts";
+test("store message parses, Arabic digits included", () => {
+  const o = parseOrder("طلب جديد من متجر تارجت\nكود الطلب: T-AB12\nالاسم: أحمد\nالموبايل: ٠١٠٠٠٠٠٠٠٠٤\n—————\n[p04] لمبة 9 وات أبيض × ٣ كرتونة\n[p10] بلفونيرة × 2 كرتونة\nملاحظات: ");
+  assert.deepEqual(o?.lines, [{ ref: "p04", cartons: 3 }, { ref: "p10", cartons: 2 }]);
+  assert.equal(o?.phone, "01000000004");
+  assert.equal(parseOrder("hello"), null);
+});

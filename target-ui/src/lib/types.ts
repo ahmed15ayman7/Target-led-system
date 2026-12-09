@@ -26,7 +26,10 @@ export interface Expense { date: string; category: string; amount: number; vanId
 export interface VanLog { vanId: string; date: string; time: string; kind: string; place?: string; partyId?: string; note?: string }
 export interface Van { name: string; driver: string; active: boolean }
 
+export interface Order { code: string; name: string; phone: string; area: string; note: string; lines: { ref: string; cartons: number }[]; status: "new" | "converted" | "cancelled"; invoiceId?: string }
+
 export interface DB {
+  orders: Record<string, Order>;
   products: Record<string, Product>;
   packaging: Record<string, Packaging>;
   parties: Record<string, Party>;

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const CATEGORIES = [
   'بنزين وسولار', 'صيانة العربية', 'أكل ومشروبات', 'يوميات ومرتبات', 'نقل وشحن',
-  'كارتة ومواقف', 'إيجار ومرافق', 'نثريات', 'أخرى',
+  'كارتة ومواقف', 'إيجار ومرافق', 'مصاريف شخصيه', 'نثريات', 'أخرى',
 ];
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {

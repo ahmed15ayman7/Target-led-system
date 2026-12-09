@@ -6,6 +6,7 @@ import { loadBalances, loadInvoices, loadLines, loadParties, loadPayments } from
 import { loadOpenAll } from '@/lib/data-extra';
 import { invoiceTotal } from '@/lib/rules';
 import { Card, Empty, Pill, Tile } from '@/components/ui';
+import PartyForm from '@/components/PartyForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,6 +56,26 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           ) : null}
           <Link className="btn primary" href="/sales?new=1">فاتورة بيع</Link>
         </div>
+      </div>
+
+      <div style={{ marginBottom: 14 }}>
+        <PartyForm
+          canCredit={auth.profile.role === 'owner' || auth.profile.role === 'accountant'}
+          party={{
+            id: String(party.id),
+            name: party.name ?? '',
+            shop: party.shop ?? '',
+            area: party.area ?? '',
+            address: party.address ?? '',
+            landmark: party.landmark ?? '',
+            phone: party.phone ? localPhone(party.phone) : '',
+            phone2: party.phone2 ? localPhone(party.phone2) : '',
+            note: party.note ?? '',
+            credit_allowed: Boolean(party.credit_allowed),
+            credit_limit: party.credit_limit ? String(party.credit_limit) : '',
+            credit_days: party.credit_days ? String(party.credit_days) : '',
+          }}
+        />
       </div>
 
       <div className="tiles">

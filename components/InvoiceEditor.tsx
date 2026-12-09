@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { savePayment, savePurchase, saveSale } from '@/app/actions';
 import { addDays, dmy, fmt, fmt0, localPhone, money, num, r2 } from '@/lib/format';
@@ -58,6 +58,19 @@ export default function InvoiceEditor(props: EditorProps) {
   const [payMethod, setPayMethod] = useState('شيك');
   const [payRef, setPayRef] = useState('');
   const [payDate, setPayDate] = useState(props.today);
+
+  // Keying a stack of Adham's invoices one by one: the date and the van stay where
+  // he left them for the next new invoice in the same sitting, so only the lines
+  // change. A new sitting starts from today, never from a date left over from
+  // another day.
+  useEffect(() => {
+    if (initial || purchase) return;
+    const d = sessionStorage.getItem('target:sale-date');
+    const v = sessionStorage.getItem('target:sale-van');
+    if (d) setDate(d);
+    if (v && props.vans.some((x) => x.id === v)) setVanId(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [payPending, startPay] = useTransition();
   const [lines, setLines] = useState<Line[]>(
     initial
@@ -210,6 +223,8 @@ export default function InvoiceEditor(props: EditorProps) {
       if (!res.ok) return setError(res.error ?? 'الحفظ ماتمّش.');
       setToast('اتحفظت الفاتورة');
       router.refresh();
+      sessionStorage.setItem('target:sale-date', date);
+      sessionStorage.setItem('target:sale-van', vanId);
       props.onClose();
     });
   }

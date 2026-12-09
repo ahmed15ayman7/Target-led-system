@@ -297,7 +297,7 @@ export default function PricesView({
       </p>
 
       <div className="tbl-wrap cards">
-        <table>
+        <table className="prices">
           <thead>
             <tr>
               <th>كود</th>

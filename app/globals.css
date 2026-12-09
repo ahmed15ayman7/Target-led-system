@@ -270,3 +270,7 @@ textarea.paste{min-height:150px;width:100%;border:1px solid var(--line);border-r
 .qtbl input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 .qtbl td{padding:7px 10px}
 .qtbl td .cell{width:96px}
+
+/* قائمة الأسعار: eleven columns, so the cells breathe less to fit a laptop */
+table.prices td,table.prices th{padding-inline:7px}
+table.prices td .cell{width:68px}

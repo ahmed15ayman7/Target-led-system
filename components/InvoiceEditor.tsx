@@ -393,6 +393,12 @@ export default function InvoiceEditor(props: EditorProps) {
             </button>
           </div>
 
+          {purchase && initial?.received_confirmed !== false ? (
+            <div className="note">
+              الفاتورة دي اتأكد استلامها، وكمياتها هي اللي حركت المخزن. تعديل أي كمية هيتوقف لحد ما تلغي تأكيد
+              الاستلام من صفحة الفاتورة.
+            </div>
+          ) : null}
           {!purchase && overStock.length ? (
             <div className="note warn">
               في {overStock.length} سطر الكمية أكبر من المتاح في {loc === 'main' ? 'المخزن' : 'العربية'} — هيتسجل الرصيد بالسالب.

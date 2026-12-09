@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { setInvoiceCancelled, setInvoiceStatus } from '@/app/actions';
+import { setInvoiceCancelled, setInvoiceReceipt, setInvoiceStatus } from '@/app/actions';
 import InvoiceEditor from '@/components/InvoiceEditor';
 import { dmy, money } from '@/lib/format';
 import type { InvoiceLine, InvoiceRow, Packaging, Party, Payment, Product, Van } from '@/lib/types';
@@ -28,10 +28,12 @@ export default function InvoiceActions(props: {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [sure, setSure] = useState(false);
+  const [sureReceipt, setSureReceipt] = useState(false);
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
   const inv = props.invoice;
   const cancelled = inv.status === 'cancelled';
+  const received = inv.received_confirmed !== false;
 
   const wa = (() => {
     const digits = (props.phone ?? '').replace(/\D/g, '').replace(/^0+/, '');
@@ -41,6 +43,29 @@ export default function InvoiceActions(props: {
 
   return (
     <div className="actions no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      {props.purchase && inv.type === 'factory' && props.canEdit ? (
+        <button
+          className={'btn ' + (received ? '' : 'primary')}
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            if (!sureReceipt) return setSureReceipt(true);
+            startTransition(async () => {
+              await setInvoiceReceipt(inv.id, !received);
+              setSureReceipt(false);
+              router.refresh();
+            });
+          }}
+        >
+          {sureReceipt
+            ? received
+              ? 'متأكد؟ البضاعة هتخرج من المخزن'
+              : 'متأكد؟ دوس تاني'
+            : received
+              ? 'إلغاء تأكيد الاستلام'
+              : 'تأكيد استلام'}
+        </button>
+      ) : null}
       {props.canEdit && !cancelled ? (
         <button className="btn" type="button" onClick={() => setEditing(true)}>تعديل</button>
       ) : null}

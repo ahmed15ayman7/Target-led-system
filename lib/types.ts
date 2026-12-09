@@ -104,6 +104,9 @@ export type InvoiceRow = {
   order_id: string | null;
   /** false = goods not yet accepted as received; the invoice moves no stock */
   received_confirmed?: boolean;
+  /** when the receipt was confirmed, and by whom (0018) */
+  received_confirmed_at?: string | null;
+  received_confirmed_by?: string | null;
   created_at: string;
 };
 

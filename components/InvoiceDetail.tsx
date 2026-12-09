@@ -52,6 +52,12 @@ export default async function InvoiceDetail({ id }: { id: string }) {
     ]);
 
   const paymentMethods = inv.type === 'factory' ? await loadPartyPaymentMethods(db, inv.party_id) : [];
+  const receivedBy = inv.received_confirmed_by
+    ? (await db.from('profiles').select('full_name').eq('id', inv.received_confirmed_by).maybeSingle()).data?.full_name ?? null
+    : null;
+  const receivedOn = inv.received_confirmed_at
+    ? dmy(new Date(inv.received_confirmed_at).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }))
+    : null;
 
   // lines follow the product code (p01, p02, ...), the order he asked for everywhere
   const codeForLine = new Map(products.map((p) => [p.id, p.code]));
@@ -177,6 +183,12 @@ export default async function InvoiceDetail({ id }: { id: string }) {
                 <>
                   <dt>المستلم</dt>
                   <dd>{company.legal_name || '—'}</dd>
+                  <dt>الاستلام</dt>
+                  <dd>
+                    {inv.received_confirmed === false
+                      ? 'لسه ما اتأكدش — مش بتحرّك المخزن'
+                      : `اتأكد${receivedOn ? ' ' + receivedOn : ''}${receivedBy ? ' · ' + receivedBy : ''}`}
+                  </dd>
                 </>
               ) : null}
             </dl>

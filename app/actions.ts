@@ -71,6 +71,18 @@ export async function setInvoiceCancelled(id: string, cancelled: boolean): Promi
   }
 }
 
+/** Confirm that a purchase's goods arrived, or reverse that. Stock follows the flag,
+ *  so pressing twice posts nothing twice (0018). */
+export async function setInvoiceReceipt(id: string, confirmed: boolean): Promise<ActionResult> {
+  try {
+    await requireAuth();
+    await rpc(confirmed ? 'confirm_purchase_receipt' : 'unconfirm_purchase_receipt', { p_invoice: id });
+    return done(['/suppliers', '/purchases', '/stock', '/home', '/day', '/products']);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 export async function deleteInvoice(id: string): Promise<ActionResult> {
   try {
     const auth = await requireAuth();

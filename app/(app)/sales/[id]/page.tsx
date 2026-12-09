@@ -60,6 +60,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const codeOf = new Map(products.map((p) => [p.id, p.code]));
   const text = invoiceMessage(inv, lines, party, balance);
   const canEdit = auth.profile.role !== 'warehouse';
+  const isFactory = inv.type === 'factory';
 
   return (
     <>
@@ -98,14 +99,14 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/logo-white.png" alt="تارجت" />
           <div className="ttl">
-            <b>فاتورة بيع</b>
-            <span>Sales Invoice</span>
+            <b>{isFactory ? 'فاتورة مصنع' : 'فاتورة بيع'}</b>
+            <span>{isFactory ? 'Factory Invoice' : 'Sales Invoice'}</span>
           </div>
         </div>
         <div className="body">
           <div className="grid g2" style={{ marginBottom: 12 }}>
             <dl className="kv">
-              <dt>العميل</dt>
+              <dt>{isFactory ? 'المصنع' : 'العميل'}</dt>
               <dd>{party?.name ?? '—'}{party?.shop ? ' · ' + party.shop : ''}</dd>
               <dt>الموبايل</dt>
               <dd className="ltr">{party?.phone ? localPhone(party.phone) : '—'}</dd>
@@ -119,7 +120,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               <dd className="ltr">{dmy(inv.date)}</dd>
               <dt>الدفع</dt>
               <dd>{inv.pay_type === 'credit' ? `آجل حتى ${dmy(inv.due_date ?? inv.date)}` : 'كاش'}</dd>
-              <dt>من</dt>
+              <dt>{isFactory ? 'إلى' : 'من'}</dt>
               <dd>{van ? van.name : 'المخزن الرئيسي'}{inv.driver ? ' · ' + inv.driver : ''}</dd>
             </dl>
           </div>

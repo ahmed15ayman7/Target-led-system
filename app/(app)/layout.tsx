@@ -1,5 +1,6 @@
 import { Store } from 'lucide-react';
 import Facets from '@/components/Facets';
+import ThemeToggle from '@/components/ThemeToggle';
 import Nav, { type NavGroup } from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
 import { logoutAction } from '@/app/login/actions';
@@ -76,6 +77,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="av">{auth.profile.full_name.trim()[0]}</span>
             <div><b>{auth.profile.full_name}</b><br /><small>{ROLE_LABEL[auth.profile.role]}</small></div>
           </div>
+          <ThemeToggle />
           <form action={logoutAction}>
             <button className="btn sm ghost" type="submit" style={{ color: 'rgba(255,255,255,.8)' }}>
               خروج

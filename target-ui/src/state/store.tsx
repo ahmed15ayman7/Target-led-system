@@ -36,6 +36,7 @@ export interface Actions {
   addParty(p: Party): string;
   addOrder(o: Order): void;
   setOrder(id: string, patch: Partial<Order>): void;
+  setCompany(patch: Partial<DB["settings"]["company"]>): void;
 }
 interface Ctx { db: DB; act: Actions }
 const C = createContext<Ctx>(null as never);
@@ -81,6 +82,7 @@ export function DBProvider({ children }: { children: ReactNode }) {
       setProduct(id, patch) { up((d) => ({ ...d, products: { ...d.products, [id]: { ...d.products[id], ...patch } } })); },
       addOrder(o) { up((d) => ({ ...d, orders: { ...d.orders, [o.code]: o } })); },
       setOrder(id, patch) { up((d) => ({ ...d, orders: { ...d.orders, [id]: { ...d.orders[id], ...patch } } })); },
+      setCompany(patch) { up((d) => ({ ...d, settings: { ...d.settings, company: { ...d.settings.company, ...patch } } })); },
       addParty(p) { const id = uid("c"); up((d) => ({ ...d, parties: { ...d.parties, [id]: p } })); return id; },
     };
   }, []);

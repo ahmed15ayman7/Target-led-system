@@ -13,7 +13,6 @@ const GROUPS = [["lamp", "لمبات"], ["panel", "بلفونيرات"], ["other
 const th = "border border-[#DCE3EE] bg-[#F6F8FC] px-2 py-1.5 text-start text-[12px] text-[#5B6884]";
 const td = "border border-[#DCE3EE] px-2 py-1.5";
 
-// shortcut: company name/phone/terms are read from settings, not editable here yet.
 export function QuotePage() {
   const { db, act } = useDB(); const auto = useAutosave();
   const prods = productList(db).filter(([, p]) => p.active && p.wholesalePrice > 0);
@@ -68,6 +67,14 @@ export function QuotePage() {
               <Field label="ملاحظة" className="sm:col-span-2"><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
               <label className="flex items-center gap-2 text-[14px] font-semibold"><input type="checkbox" checked={withQty} onChange={(e) => setWithQty(e.target.checked)} className="size-4 accent-[var(--brand)]" /> بيان بكميات وإجمالي</label>
               {withQty && <Field label="خصم"><NumInput value={discount} onChange={setDiscount} /></Field>}
+            </div>
+          </Card>
+          <Card title="بيانات الشركة على البيان">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="الاسم القانوني"><Input value={c.legal_name ?? ""} onChange={(e) => act.setCompany({ legal_name: e.target.value })} /></Field>
+              <Field label="التليفون"><Input dir="ltr" value={c.phone} onChange={(e) => act.setCompany({ phone: e.target.value })} /></Field>
+              <Field label="العنوان" className="sm:col-span-2"><Input value={c.address} onChange={(e) => act.setCompany({ address: e.target.value })} /></Field>
+              <Field label="الشروط" className="sm:col-span-2"><textarea className="w-full rounded-control border border-line bg-surface px-3 py-2 text-[14px]" rows={3} value={c.terms} onChange={(e) => act.setCompany({ terms: e.target.value })} /></Field>
             </div>
           </Card>
           {GROUPS.map(([g, label]) => { const list = prods.filter(([, p]) => p.group === g); return list.length ? (

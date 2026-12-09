@@ -44,12 +44,17 @@ td,.num,.tile b{font-variant-numeric:tabular-nums}
 .nav a svg{width:19px;height:19px;flex:none;opacity:.85}
 .nav a:hover{background:rgba(255,255,255,.07);color:#fff}
 .nav a.on{background:rgba(255,255,255,.12);color:#fff}
+.nav a.on svg{color:var(--accent);opacity:1}
 /* the marker sat flush against the sidebar's outer edge, where the sidebar's own
    overflow cut half of it off and it read as a stray sliver. Inside the pill it
    reads as a deliberate marker at every width. */
-.nav a.on::after{content:"";position:absolute;inset-inline-start:0;top:7px;bottom:7px;width:3px;border-radius:3px;background:var(--accent)}
+.nav a.on::after{content:"";position:absolute;inset-inline-end:0;top:8px;bottom:8px;width:4px;border-radius:4px 0 0 4px;background:var(--accent)}
 .nav .count{margin-inline-start:auto;background:var(--accent);color:#fff;border-radius:99px;font-size:11px;padding:0 7px;line-height:18px}
-.side .me{margin:auto 14px 16px;border-top:1px solid rgba(255,255,255,.12);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.side .me{margin:0 14px 16px;border-top:1px solid rgba(255,255,255,.12);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.side .store-cta{display:flex;align-items:center;gap:8px;margin:auto 14px 10px;padding:9px 12px;border-radius:10px;background:var(--accent);color:#2a1600;font-weight:700;font-size:13.5px;text-decoration:none}
+.side .store-cta svg{width:16px;height:16px}
+.side .who{display:flex;align-items:center;gap:10px}
+.side .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.15);font:700 12px var(--f-display)}
 .side .me b{font-size:14px}
 .side .me small{color:var(--side-ink);font-size:12px}
 .main{min-width:0;padding:22px 28px 70px 24px}
@@ -65,17 +70,20 @@ td,.num,.tile b{font-variant-numeric:tabular-nums}
   .nav .grp{display:none}
   .nav a{flex:none;padding:7px 11px;font-size:13.5px}
   .nav a.on::after{inset:auto 10px -2px 10px;width:auto;height:3px;top:auto}
-  .side .me{display:none}
+  .side .me,.side .store-cta{display:none}
   .main{padding:16px 16px 70px}
 }
 
 /* ---------- page parts ---------- */
 .page-head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
-.page-head h2{font-family:var(--f-display);font-size:26px;margin:0;font-weight:800;line-height:1.3;text-wrap:balance}
+.page-head h2{font-family:var(--f-display);font-size:28px;margin:0;font-weight:800;line-height:1.3;text-wrap:balance}
 .page-head p{margin:2px 0 0;color:var(--muted);font-size:14px;max-width:70ch}
 .page-head .actions{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600;font-size:14px;display:inline-flex;gap:6px;align-items:center;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn{transition:filter .15s,transform .1s,border-color .15s}
 .btn:hover{border-color:var(--brand)}
+.btn:active{transform:scale(.98)}
+.btn.primary:hover,.btn.accent:hover{filter:brightness(1.08)}
 .btn svg{width:16px;height:16px}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn.primary:hover{background:var(--brand-deep)}
@@ -101,7 +109,9 @@ td,.num,.tile b{font-variant-numeric:tabular-nums}
 .sec-title{font-family:var(--f-display);font-size:15px;font-weight:700;margin:22px 0 10px;color:var(--muted)}
 
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:12px;margin-bottom:16px}
-.tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:1px;min-width:0}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.tile{animation:rise .35s cubic-bezier(.2,.7,.2,1) both;box-shadow:var(--shadow);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:1px;min-width:0}
 .tile span{color:var(--muted);font-size:13px;font-weight:500}
 .tile b{font-family:var(--f-display);font-size:22px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
 .tile small{color:var(--muted);font-size:12.5px}
@@ -180,7 +190,7 @@ input.cell:focus{border-color:var(--brand);outline:none}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field label{font-size:13px;color:var(--muted);font-weight:600}
 .field input,.field select,.field textarea{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;width:100%}
-.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--brand);outline:none}
+.field input:focus,.field select:focus,.field textarea:focus,input.cell:focus,.lines select:focus,.lines input:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)}
 .form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
 .span{grid-column:1/-1}
 .hint{font-size:12.5px;color:var(--muted)}
@@ -191,8 +201,8 @@ input.cell:focus{border-color:var(--brand);outline:none}
 .seg button:disabled{opacity:.45;cursor:not-allowed}
 
 /* modal */
-.overlay{position:fixed;inset:0;z-index:50;background:rgba(6,14,34,.58);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px 12px}
-.sheet{background:var(--surface);border-radius:18px;width:min(580px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3);border:1px solid var(--line)}
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(6,14,34,.58);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px 12px}
+.sheet{animation:pop .18s ease-out both;background:var(--surface);border-radius:18px;width:min(580px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3);border:1px solid var(--line)}
 .sheet.wide{width:min(1000px,100%)}
 .sheet>header{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);gap:10px}
 .sheet>header h3{margin:0;font-family:var(--f-display);font-size:18px}
@@ -248,6 +258,8 @@ textarea.paste{min-height:150px;width:100%;border:1px solid var(--line);border-r
   .doc{box-shadow:none;width:100%;border-radius:0}
 }
 @media (max-width:640px){
+  .overlay{align-items:flex-end;padding:0}
+  .sheet,.sheet.wide{width:100%;border-radius:18px 18px 0 0;max-height:92vh;overflow-y:auto}
   .page-head h2{font-size:21px}.tile b{font-size:19px}
   /* a wide invoice table becomes one card per invoice on a phone */
   .tbl-wrap.cards table{min-width:0}

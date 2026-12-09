@@ -1,3 +1,4 @@
+import { Store } from 'lucide-react';
 import Facets from '@/components/Facets';
 import Nav, { type NavGroup } from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
@@ -69,9 +70,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <small>سيستم البيع والتوزيع</small>
         </div>
         <Nav groups={navFor(auth.profile.role)} />
+        <a className="store-cta" href="/store.html" target="_blank" rel="noreferrer"><Store /> افتح المتجر العام</a>
         <div className="me">
-          <b>{auth.profile.full_name}</b>
-          <small>{ROLE_LABEL[auth.profile.role]}</small>
+          <div className="who">
+            <span className="av">{auth.profile.full_name.trim()[0]}</span>
+            <div><b>{auth.profile.full_name}</b><br /><small>{ROLE_LABEL[auth.profile.role]}</small></div>
+          </div>
           <form action={logoutAction}>
             <button className="btn sm ghost" type="submit" style={{ color: 'rgba(255,255,255,.8)' }}>
               خروج

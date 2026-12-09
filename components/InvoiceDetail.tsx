@@ -65,6 +65,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
   const party = (partyRow.data ?? undefined) as Party | undefined;
   const van = (vanRow.data ?? undefined) as { name: string; driver_name: string | null } | undefined;
   const payments = (paidRows.data ?? []) as Payment[];
+  const hasPaymentRef = payments.some((p) => Boolean(p.reference));
   const paid = payments.reduce((s, p) => s + Number(p.amount), 0);
   const balance = Number(balanceRow.data?.balance ?? 0);
   const total = invoiceTotal(inv, lines);
@@ -235,7 +236,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
                       <tr>
                         <th>التاريخ</th>
                         <th>الطريقة</th>
-                        <th>المرجع</th>
+                        {hasPaymentRef ? <th>المرجع</th> : null}
                         <th className="n">المبلغ</th>
                       </tr>
                     </thead>
@@ -244,7 +245,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
                         <tr key={p.id}>
                           <td>{dmy(p.date)}</td>
                           <td>{p.method}</td>
-                          <td>{p.reference || '—'}</td>
+                          {hasPaymentRef ? <td>{p.reference || '—'}</td> : null}
                           <td className="n">{fmt(p.amount)}</td>
                         </tr>
                       ))}

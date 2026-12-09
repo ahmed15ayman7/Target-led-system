@@ -122,6 +122,9 @@ export default function InvoiceEditor(props: EditorProps) {
 
   const invoicePayments = props.payments ?? [];
   const paidSoFar = invoicePayments.reduce((s, p) => s + Number(p.amount), 0);
+  // a cheque number is optional and he usually has none, so the column only appears
+  // when some payment actually carries a reference
+  const hasRef = invoicePayments.some((p) => Boolean(p.reference));
 
   function addPayment() {
     setError(null);
@@ -462,7 +465,7 @@ export default function InvoiceEditor(props: EditorProps) {
                       <tr>
                         <th>التاريخ</th>
                         <th>الطريقة</th>
-                        <th>المرجع</th>
+                        {hasRef ? <th>المرجع</th> : null}
                         <th className="n">المبلغ</th>
                       </tr>
                     </thead>
@@ -471,7 +474,7 @@ export default function InvoiceEditor(props: EditorProps) {
                         <tr key={p.id}>
                           <td>{dmy(p.date)}</td>
                           <td>{p.method}</td>
-                          <td>{p.reference || '—'}</td>
+                          {hasRef ? <td>{p.reference || '—'}</td> : null}
                           <td className="n">{fmt(p.amount)}</td>
                         </tr>
                       ))}

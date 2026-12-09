@@ -1,0 +1,18 @@
+{
+ "invoices": {},
+ "packaging": {},
+ "products": {},
+ "payments": {},
+ "parties": {},
+ "vans": {},
+ "transfers": {},
+ "expenses": {},
+ "vanlog": {},
+ "settings": {
+  "company": {
+   "phone": "01xxxxxxxxx",
+   "address": "بنها، القليوبية",
+   "terms": ""
+  }
+ }
+}

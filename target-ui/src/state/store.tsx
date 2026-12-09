@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import seed from "@/data/seed.json";
+import empty from "@/data/base.json";
 import type { DB, Expense, Invoice, Order, Party, Payment, PriceRow, Product } from "@/lib/types";
 import { TODAY } from "@/lib/format";
 
@@ -15,7 +15,7 @@ const USERS = {
   "u-4": { name: "مندوب تجريبي", phone: "01000000004", password: "target1234", role: "driver", vanId: "van-1", active: true },
 };
 const load = (): DB => {
-  const base = { orders: {}, adjustments: {}, vandays: {}, quotes: {}, prices: {}, users: USERS, ...structuredClone(seed) } as unknown as DB;
+  const base = { orders: {}, adjustments: {}, vandays: {}, quotes: {}, prices: {}, users: USERS, ...structuredClone(empty) } as unknown as DB;
   try { const s = localStorage.getItem(KEY); if (s) return { ...base, ...JSON.parse(s) }; } catch { /* storage blocked: stay in memory */ }
   return base;
 };

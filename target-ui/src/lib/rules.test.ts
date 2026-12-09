@@ -1,4 +1,4 @@
-// Self-check: the seed must reproduce the numbers fixed in docs/02-business-rules.md
+// Self-check (uses data/seed.json as a fixture; the app itself starts from data/base.json): the seed must reproduce the numbers fixed in docs/02-business-rules.md
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

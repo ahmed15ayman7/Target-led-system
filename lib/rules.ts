@@ -127,10 +127,16 @@ export function dayTotals(input: {
     else cashSales += total;
     for (const l of lines) {
       if (l.product_id) {
-        const product = input.products.get(l.product_id);
-        const parts = unitCostParts(product, input.packaging);
-        if (!parts.known) costUnknown = true;
-        cost += Number(l.qty) * (parts.unit ?? Number(product?.factory_price || 0));
+        // the line carries the cost it was sold at; only lines from before that
+        // snapshot existed fall back to today's prices
+        if (l.cost != null) {
+          cost += Number(l.qty) * Number(l.cost);
+        } else {
+          const product = input.products.get(l.product_id);
+          const parts = unitCostParts(product, input.packaging);
+          if (!parts.known) costUnknown = true;
+          cost += Number(l.qty) * (parts.unit ?? Number(product?.factory_price || 0));
+        }
       }
     }
   }

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Facets from '@/components/Facets';
 import { requireAuth } from '@/lib/auth';
-import { dmy, fmt, fmt0, localPhone, money, todayCairo } from '@/lib/format';
+import { dmy, fmt, fmt0, localPhone, money, r2, todayCairo } from '@/lib/format';
 import { loadCompany, loadPackaging, loadParties, loadPartyPaymentMethods, loadProducts, loadStock, loadVans } from '@/lib/data';
 import { loadOpenAll } from '@/lib/data-extra';
 import { invoiceMessage, invoiceTotal, purchaseMessage } from '@/lib/rules';
@@ -98,6 +98,10 @@ export default async function InvoiceDetail({ id }: { id: string }) {
       )
     : invoiceMessage(inv, lines, party, balance);
   const canEdit = auth.profile.role !== 'warehouse';
+  // what this sale cost and made, from the cost frozen on each line
+  const showProfit = !isPurchase && (auth.profile.role === 'owner' || auth.profile.role === 'accountant');
+  const lineCost = rawLines.reduce((s, l) => s + (l.cost != null ? Number(l.cost) * Number(l.qty) : 0), 0);
+  const costMissing = rawLines.some((l) => l.product_id && l.cost == null);
 
   return (
     <>
@@ -105,7 +109,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
         <div>
           <h2>فاتورة {inv.no}</h2>
           <p>
-            {party?.name ?? '—'} · {dmy(inv.date)} · {STATUS_LABEL[inv.status] ?? inv.status}
+            {party?.name ?? (isPurchase ? '—' : 'بدون عميل')} · {dmy(inv.date)} · {STATUS_LABEL[inv.status] ?? inv.status}
           </p>
         </div>
         <div className="actions">
@@ -148,7 +152,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
           <div className="grid g2" style={{ marginBottom: 12 }}>
             <dl className="kv">
               <dt>{isPurchase ? 'المورد' : 'العميل'}</dt>
-              <dd>{party?.name ?? '—'}{party?.shop ? ' · ' + party.shop : ''}</dd>
+              <dd>{party?.name ?? (isPurchase ? '—' : 'بدون عميل')}{party?.shop ? ' · ' + party.shop : ''}</dd>
               <dt>الموبايل</dt>
               <dd className="ltr">
                 {party?.phone ? localPhone(party.phone) : '—'}
@@ -230,6 +234,14 @@ export default async function InvoiceDetail({ id }: { id: string }) {
             <b>{fmt(inv.discount)}</b>
             <span className="big">الصافي</span>
             <b className="big">{money(total)}</b>
+            {showProfit ? (
+              <>
+                <span>التكلفة (وقت البيع)</span>
+                <b>{costMissing ? 'فيه صنف من غير تكلفة' : fmt(lineCost)}</b>
+                <span>الربح</span>
+                <b>{costMissing ? '—' : money(r2(total - lineCost))}</b>
+              </>
+            ) : null}
             <span>المدفوع على الفاتورة</span>
             <b>{fmt(paid)}</b>
             <span>الباقي</span>

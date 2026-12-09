@@ -121,7 +121,7 @@ export default function SalesView(props: {
                     <tr key={row.id}>
                       <td className="code" data-label="رقم">{row.no}</td>
                       <td data-label="العميل">
-                        <b>{party?.name ?? '—'}</b>
+                        <b>{party?.name ?? 'بدون عميل'}</b>
                         <div className="sub">{party?.area ?? ''}</div>
                       </td>
                       <td className="ltr" data-label="التاريخ">{dmy(row.date)}</td>

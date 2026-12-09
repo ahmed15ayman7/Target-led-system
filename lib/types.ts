@@ -120,6 +120,8 @@ export type InvoiceLine = {
   qty: number;
   price: number;
   total: number;
+  /** unit cost per piece frozen at save time; null on lines written before 0020 */
+  cost: number | null;
 };
 
 export type Payment = {

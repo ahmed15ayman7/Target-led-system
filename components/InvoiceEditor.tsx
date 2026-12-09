@@ -178,21 +178,21 @@ export default function InvoiceEditor(props: EditorProps) {
       });
       return;
     }
-    if (!partyId) return setError('اختار العميل الأول.');
+    // a sale needs no customer: it is recorded as cash and still moves stock
     if (creditBlocked) return setError('العميل مش مسموح له بالآجل.');
     if (!rows.some((r) => r.product && r.qty > 0)) return setError('ضيف صنف بكمية.');
     const payload = {
       id: initial?.id ?? null,
       date,
-      party_id: partyId,
+      party_id: partyId || null,
       van_id: vanId || null,
-      pay_type: payType,
+      pay_type: partyId ? payType : 'cash',
       due_date: payType === 'credit' ? dueDate || null : null,
       discount: num(discount),
       driver: driver || null,
       note: note || null,
       order_id: props.orderId ?? initial?.order_id ?? null,
-      paid: initial ? (paid === '' ? null : paidNow) : paidNow,
+      paid: partyId ? (initial ? (paid === '' ? null : paidNow) : paidNow) : 0,
       method,
       lines: rows
         .filter((r) => r.product && r.qty > 0)
@@ -235,8 +235,15 @@ export default function InvoiceEditor(props: EditorProps) {
           <div className="form-row">
             <div className="field span">
               <label>{purchase ? 'المورد' : 'العميل'}</label>
-              <select value={partyId} onChange={(e) => setPartyId(e.target.value)}>
-                <option value="">{purchase ? '— اختار المورد —' : '— اختار العميل —'}</option>
+              <select
+                value={partyId}
+                onChange={(e) => {
+                  setPartyId(e.target.value);
+                  // nobody to bill means no credit to give
+                  if (!e.target.value) setPayType('cash');
+                }}
+              >
+                <option value="">{purchase ? '— اختار المورد —' : '— بدون عميل (كاش) —'}</option>
                 {props.parties
                   .filter((p) => (purchase ? p.type !== 'customer' : p.type === 'customer') && p.active)
                   .map((p) => (
@@ -247,6 +254,11 @@ export default function InvoiceEditor(props: EditorProps) {
                     </option>
                   ))}
               </select>
+              {!purchase && !party ? (
+                <div className="hint">
+                  بدون عميل: الفاتورة كاش، بتخصم من المخزن، وبتدخل الأرباح — بس مش بتتسجل على حد ولا كتحصيل.
+                </div>
+              ) : null}
               {party ? (
                 <div className="hint">
                   {purchase
@@ -302,7 +314,7 @@ export default function InvoiceEditor(props: EditorProps) {
                   type="button"
                   className={payType === 'credit' ? 'on' : ''}
                   onClick={() => setPayType('credit')}
-                  disabled={Boolean(party && !party.credit_allowed)}
+                  disabled={Boolean(!partyId || (party && !party.credit_allowed))}
                 >
                   آجل
                 </button>

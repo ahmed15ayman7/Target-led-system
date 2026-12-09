@@ -5,6 +5,7 @@ import { loadBalances, loadParties } from '@/lib/data';
 import { loadOpenAll } from '@/lib/data-extra';
 import { todayCairo } from '@/lib/format';
 import { Card, Empty, Pill } from '@/components/ui';
+import PartyForm from '@/components/PartyForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,7 +50,8 @@ export default async function CustomersPage({
           <p>{parties.length} عميل · الرصيد والآجل والمتأخرات في كارت واحد.</p>
         </div>
         <div className="actions">
-          <Link className="btn primary" href="/sales?new=1">فاتورة بيع</Link>
+          <Link className="btn" href="/sales?new=1">فاتورة بيع</Link>
+          <PartyForm canCredit={auth.profile.role === 'owner' || auth.profile.role === 'accountant'} />
         </div>
       </div>
 

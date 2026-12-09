@@ -3,13 +3,20 @@ import { notFound } from 'next/navigation';
 import Facets from '@/components/Facets';
 import { requireAuth } from '@/lib/auth';
 import { dmy, fmt, fmt0, localPhone, money, todayCairo } from '@/lib/format';
-import { loadCompany, loadPackaging, loadParties, loadProducts, loadStock, loadVans } from '@/lib/data';
+import { loadCompany, loadPackaging, loadParties, loadPartyPaymentMethods, loadProducts, loadStock, loadVans } from '@/lib/data';
 import { loadOpenAll } from '@/lib/data-extra';
 import { invoiceMessage, invoiceTotal } from '@/lib/rules';
 import type { InvoiceLine, InvoiceRow, Party } from '@/lib/types';
 import InvoiceActions from './InvoiceActions';
 
 export const dynamic = 'force-dynamic';
+
+const METHOD_LABEL: Record<string, string> = {
+  instapay: 'إنستاباي',
+  vodafone_cash: 'فودافون كاش',
+  bank: 'تحويل بنكي',
+  other: 'تحويل',
+};
 
 const STATUS_LABEL: Record<string, string> = {
   new: 'جديدة',
@@ -43,6 +50,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       loadVans(db, true),
       loadStock(db),
     ]);
+
+  const paymentMethods = inv.type === 'factory' ? await loadPartyPaymentMethods(db, inv.party_id) : [];
 
   // lines follow the product code (p01, p02, ...), the order he asked for everywhere
   const codeForLine = new Map(products.map((p) => [p.id, p.code]));
@@ -108,19 +117,22 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/logo-white.png" alt="تارجت" />
           <div className="ttl">
-            <b>{isFactory ? 'فاتورة مصنع' : 'فاتورة بيع'}</b>
-            <span>{isFactory ? 'Factory Invoice' : 'Sales Invoice'}</span>
+            <b>{isFactory ? 'فاتورة مورد' : 'فاتورة بيع'}</b>
+            <span>{isFactory ? 'Supplier Invoice' : 'Sales Invoice'}</span>
           </div>
         </div>
         <div className="body">
           <div className="grid g2" style={{ marginBottom: 12 }}>
             <dl className="kv">
-              <dt>{isFactory ? 'المصنع' : 'العميل'}</dt>
+              <dt>{isFactory ? 'المورد' : 'العميل'}</dt>
               <dd>{party?.name ?? '—'}{party?.shop ? ' · ' + party.shop : ''}</dd>
               <dt>الموبايل</dt>
-              <dd className="ltr">{party?.phone ? localPhone(party.phone) : '—'}</dd>
-              <dt>المنطقة</dt>
-              <dd>{party?.area ?? '—'}</dd>
+              <dd className="ltr">
+                {party?.phone ? localPhone(party.phone) : '—'}
+                {isFactory && party?.phone2 ? ' · ' + localPhone(party.phone2) : ''}
+              </dd>
+              <dt>{isFactory ? 'العنوان' : 'المنطقة'}</dt>
+              <dd>{(isFactory ? party?.address ?? party?.area : party?.area) ?? '—'}</dd>
             </dl>
             <dl className="kv">
               <dt>الرقم</dt>
@@ -131,6 +143,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               <dd>{inv.pay_type === 'credit' ? `آجل حتى ${dmy(inv.due_date ?? inv.date)}` : 'كاش'}</dd>
               <dt>{isFactory ? 'إلى' : 'من'}</dt>
               <dd>{van ? van.name : 'المخزن الرئيسي'}{inv.driver ? ' · ' + inv.driver : ''}</dd>
+              {isFactory ? (
+                <>
+                  <dt>المستلم</dt>
+                  <dd>{company.legal_name || '—'}</dd>
+                </>
+              ) : null}
             </dl>
           </div>
 
@@ -177,6 +195,17 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             <span>رصيد الحساب الحالي</span>
             <b>{money(balance)}</b>
           </div>
+
+          {isFactory && paymentMethods.length ? (
+            <div style={{ marginTop: 14, border: '1px solid #dfe5ee', borderRadius: 8, padding: '8px 10px' }}>
+              <div className="sub" style={{ marginBottom: 4 }}>بيانات التحويل للمورد</div>
+              {paymentMethods.map((m) => (
+                <div key={m.id} className="sub">
+                  {METHOD_LABEL[m.method] ?? m.method}: <span className="ltr">{m.number}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
 
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 14 }}>
             {paid >= total && total > 0 ? <span className="stamp">مدفوعة</span> : paid > 0 ? <span className="stamp">مدفوع جزء</span> : null}

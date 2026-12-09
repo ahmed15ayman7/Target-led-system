@@ -1,6 +1,6 @@
 import type { Db } from '@/lib/supabase/data';
 import type {
-  Expense, InvoiceLine, InvoiceRow, Packaging, Party, Payment, Product, Role,
+  Expense, InvoiceLine, InvoiceRow, Packaging, Party, Payment, PaymentMethod, Product, Role,
   StoreOrder, Van, VanDay, VanLog, ProductCost } from '@/lib/types';
 
 /** Thin, typed loaders. Every one runs with the signed-in user's token, so RLS
@@ -143,10 +143,27 @@ export async function loadInvoiceTotals(db: Db, invoiceIds?: string[]): Promise<
   return new Map(rows.map((r) => [r.invoice_id, r]));
 }
 
-export async function loadCompany(db: Db): Promise<{ phone: string; address: string; terms: string }> {
+export async function loadCompany(db: Db): Promise<{
+  phone: string; address: string; terms: string; legal_name: string;
+}> {
   const res = await db.from('settings').select('value').eq('key', 'company').maybeSingle();
-  const value = (res.data?.value ?? {}) as Partial<{ phone: string; address: string; terms: string }>;
-  return { phone: value.phone ?? '', address: value.address ?? '', terms: value.terms ?? '' };
+  const value = (res.data?.value ?? {}) as Partial<{
+    phone: string; address: string; terms: string; legal_name: string;
+  }>;
+  return {
+    phone: value.phone ?? '',
+    address: value.address ?? '',
+    terms: value.terms ?? '',
+    legal_name: value.legal_name ?? '',
+  };
+}
+
+/** The transfer numbers a supplier wants money sent to, in his own order. */
+export async function loadPartyPaymentMethods(db: Db, partyId: string): Promise<PaymentMethod[]> {
+  return ok<PaymentMethod[]>(
+    await db.from('party_payment_methods').select('*').eq('party_id', partyId).order('sort_order'),
+    'party_payment_methods',
+  );
 }
 
 export async function loadStoreOrders(db: Db, status?: StoreOrder['status']): Promise<StoreOrder[]> {

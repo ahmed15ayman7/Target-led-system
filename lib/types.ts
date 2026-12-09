@@ -48,6 +48,16 @@ export type Product = {
   wholesale_price_confirmed?: boolean;
 };
 
+/** Where a supplier wants money: one row per method and number (0015). */
+export type PaymentMethod = {
+  id: string;
+  party_id: string;
+  method: 'instapay' | 'vodafone_cash' | 'bank' | 'other';
+  number: string;
+  holder: string | null;
+  sort_order: number;
+};
+
 export type Packaging = {
   id: string;
   code: string;

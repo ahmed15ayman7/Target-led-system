@@ -83,7 +83,12 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
         <Tile label="دفعنا للموردين" value={money(totals.paidOut)} />
         <Tile label="المصاريف" value={money(totals.expenses)} tone={totals.expenses ? 'bad' : undefined} />
         <Tile label="صافي النقدية" value={money(totals.netCash)} note="التحصيل − المصاريف" />
-        <Tile label="ربح تقريبي" value={money(totals.gross)} note="المبيعات − التكلفة" tone="good" />
+        <Tile
+          label="ربح تقريبي"
+          value={totals.costUnknown ? 'غير معروف' : money(totals.gross)}
+          note={totals.costUnknown ? 'فيه صنف من غير سعر تغليف' : 'المبيعات − التكلفة'}
+          tone={totals.costUnknown ? 'bad' : 'good'}
+        />
       </div>
 
       <div className="grid g2">

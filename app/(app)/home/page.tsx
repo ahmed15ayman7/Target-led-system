@@ -126,9 +126,19 @@ export default async function HomePage() {
       <div className="tiles">
         <Tile label="المبيعات" value={money(monthTotals.sales)} />
         <Tile label="تكلفة المبيعات" value={money(monthTotals.cost)} />
-        <Tile label="مجمل الربح" value={money(monthTotals.gross)} tone="good" />
+        <Tile
+          label="مجمل الربح"
+          value={monthTotals.costUnknown ? 'غير معروف' : money(monthTotals.gross)}
+          tone={monthTotals.costUnknown ? 'bad' : 'good'}
+          note={monthTotals.costUnknown ? 'فيه صنف من غير سعر تغليف' : undefined}
+        />
         <Tile label="المصاريف" value={money(monthTotals.expenses)} />
-        <Tile label="صافي الربح" value={money(monthTotals.gross - monthTotals.expenses)} tone="good" />
+        <Tile
+          label="صافي الربح"
+          value={monthTotals.costUnknown ? 'غير معروف' : money(monthTotals.gross - monthTotals.expenses)}
+          tone={monthTotals.costUnknown ? 'bad' : 'good'}
+          note={monthTotals.costUnknown ? 'فيه صنف من غير سعر تغليف' : undefined}
+        />
         <Tile label="مستحقات عند العملاء" value={money(receivables)} note={overdue.length ? `${overdue.length} فاتورة متأخرة` : 'مفيش متأخرات'} />
       </div>
 

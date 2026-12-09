@@ -12,16 +12,30 @@ export function invoiceTotal(inv: Pick<InvoiceRow, 'discount'>, lines: InvoiceLi
   return r2(lines.reduce((s, l) => s + lineTotal(l), 0) - Number(inv.discount || 0));
 }
 
-/** rules §2: unit cost = factory price + box + carton share */
-export function unitCost(product: Product | undefined, packaging: Map<string, Packaging>): number {
-  if (!product) return 0;
+/** rules §2: unit cost = factory price + box + carton share, and NULL when either
+ *  packaging item is missing or unpriced. A cost that quietly drops the packaging is
+ *  how a margin gets overstated; callers must show "unknown" rather than zero. */
+export function unitCostParts(
+  product: Product | undefined,
+  packaging: Map<string, Packaging>,
+): { piece: number | null; carton: number | null; pack: number | null; unit: number | null; known: boolean } {
+  if (!product) return { piece: null, carton: null, pack: null, unit: null, known: false };
   const box = product.box_id ? packaging.get(product.box_id) : undefined;
   const carton = product.carton_id ? packaging.get(product.carton_id) : undefined;
-  return (
-    Number(product.factory_price || 0) +
-    (box ? Number(box.price || 0) : 0) +
-    (carton ? Number(carton.price || 0) / Number(product.per_carton || 1) : 0)
-  );
+  const piece = box && Number(box.price) > 0 ? Number(box.price) : null;
+  const cartonPrice = carton && Number(carton.price) > 0 ? Number(carton.price) : null;
+  const perCarton = Number(product.per_carton || 1) || 1;
+  if (piece === null || cartonPrice === null) {
+    return { piece, carton: cartonPrice, pack: null, unit: null, known: false };
+  }
+  const pack = r2(piece + cartonPrice / perCarton);
+  return { piece, carton: cartonPrice, pack, unit: r2(Number(product.factory_price || 0) + pack), known: true };
+}
+
+export function unitCost(product: Product | undefined, packaging: Map<string, Packaging>): number {
+  const parts = unitCostParts(product, packaging);
+  if (parts.unit !== null) return parts.unit;
+  return Number(product?.factory_price || 0);
 }
 
 export function packCost(product: Product | undefined, packaging: Map<string, Packaging>): number {
@@ -89,6 +103,8 @@ export type DayTotals = {
   paidOut: number;
   expenses: number;
   cost: number;
+  /** true when a sold product had no priced packaging, so gross is a floor not a fact */
+  costUnknown: boolean;
   gross: number;
   netCash: number;
 };
@@ -104,12 +120,18 @@ export function dayTotals(input: {
   let cashSales = 0;
   let creditSales = 0;
   let cost = 0;
+  let costUnknown = false;
   for (const { inv, lines } of input.sales) {
     const total = invoiceTotal(inv, lines);
     if (inv.pay_type === 'credit') creditSales += total;
     else cashSales += total;
     for (const l of lines) {
-      if (l.product_id) cost += Number(l.qty) * unitCost(input.products.get(l.product_id), input.packaging);
+      if (l.product_id) {
+        const product = input.products.get(l.product_id);
+        const parts = unitCostParts(product, input.packaging);
+        if (!parts.known) costUnknown = true;
+        cost += Number(l.qty) * (parts.unit ?? Number(product?.factory_price || 0));
+      }
     }
   }
   const collected = input.customerPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
@@ -123,6 +145,7 @@ export function dayTotals(input: {
     paidOut: r2(paidOut),
     expenses: r2(expenses),
     cost: r2(cost),
+    costUnknown,
     gross: r2(cashSales + creditSales - cost),
     netCash: r2(collected - expenses),
   };

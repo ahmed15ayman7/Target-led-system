@@ -264,3 +264,9 @@ textarea.paste{min-height:150px;width:100%;border:1px solid var(--line);border-r
 .alert.bad{border-color:#f0c2c2;background:#fdf1f1;color:#8a2020}
 .alert.ok{border-color:#bfe3c8;background:#f0fbf3;color:#1d6b34}
 .inline{display:inline-flex;gap:6px;align-items:center}
+
+/* بيان أسعار — the statement builder */
+.qtbl tr.off td{opacity:.5}
+.qtbl input[type=checkbox]{width:17px;height:17px;cursor:pointer}
+.qtbl td{padding:7px 10px}
+.qtbl td .cell{width:96px}

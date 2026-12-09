@@ -6,7 +6,7 @@ import { toE164 } from '@/lib/format';
 import { createUser, setPassword } from '@/lib/auth-admin';
 import type { Role } from '@/lib/types';
 
-export type ActionResult = { ok: boolean; error?: string; id?: string };
+export type ActionResult = { ok: boolean; error?: string; id?: string; no?: string };
 
 function fail(e: unknown): ActionResult {
   const raw = e instanceof Error ? e.message : String(e);
@@ -445,8 +445,25 @@ export async function setOrderStatus(id: string, status: 'new' | 'converted' | '
 // ----------------------------------------------------------------- quotes
 export async function saveQuote(payload: Record<string, unknown>): Promise<ActionResult> {
   try {
-    const id = await rpc('save_quote', payload);
-    return done(['/quote'], id ?? undefined);
+    const auth = await requireAuth();
+    const { data, error } = await auth.db.rpc('save_quote', { p: payload });
+    if (error) throw new Error(error.message);
+    const id = data as string;
+    // the screen prints the number, so hand it back with the save
+    const row = await auth.db.from('quotes').select('no').eq('id', id).maybeSingle();
+    const no = (row.data as { no?: string } | null)?.no;
+    return { ...done(['/quote'], id), no };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteQuote(id: string): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.from('quotes').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return done(['/quote']);
   } catch (e) {
     return fail(e);
   }

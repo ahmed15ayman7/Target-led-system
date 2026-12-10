@@ -5,6 +5,7 @@ import { loadExpenses, loadPackaging, loadProducts } from '@/lib/data';
 import { loadInvoicesWithLines } from '@/lib/data-extra';
 import { invoiceTotal, unitCostParts } from '@/lib/rules';
 import DailyChart, { type DayPoint } from '@/components/DailyChart';
+import ProfitChart from '@/components/ProfitChart';
 import { Card, Empty, Pill, Tile } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
@@ -172,6 +173,39 @@ export default async function ChartsPage({
             المبيعات − تكلفة البضاعة قبل المصاريف، و«صافي» يعني بعد ما تتخصم مصاريف اليوم.
           </span>
           {costUnknown ? <Pill tone="warn">فيه يوم تكلفته غير معروفة</Pill> : null}
+        </div>
+      </Card>
+
+      <Card
+        className="chart-card"
+        title="الأرباح · تراكمي من أول الفترة"
+        actions={
+          <div className="chart-legend">
+            <span><i style={{ background: '#F3C77B', color: '#F3C77B' }} /> ربح إجمالي</span>
+            <span><i className="dash" style={{ background: '#9FB8E6', color: '#9FB8E6' }} /> صافي بعد المصاريف</span>
+          </div>
+        }
+      >
+        <div className="chart-sum">
+          <div>
+            <span>إجمالي الفترة</span>
+            <b style={{ color: '#F3C77B' }}>{money(totalProfit)}</b>
+          </div>
+          <div>
+            <span>الصافي بعد المصاريف</span>
+            <b style={{ color: '#9FB8E6' }}>{money(totalNet)}</b>
+          </div>
+          <div>
+            <span>المصاريف المخصومة</span>
+            <b>{money(totalExpenses)}</b>
+          </div>
+        </div>
+        <ProfitChart days={days} />
+        <div className="chart-foot">
+          <span>
+            الخط الذهبي ربح إجمالي (المبيعات − تكلفة البضاعة)، والخط الفاتح المتقطع هو الصافي بعد خصم المصاريف، والاتنين
+            تراكمي من أول الفترة. المس أي يوم تشوف ربحه وصافيه وتراكمي الاتنين.
+          </span>
         </div>
       </Card>
 

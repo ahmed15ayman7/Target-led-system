@@ -40,6 +40,7 @@ function navFor(role: Role): NavGroup[] {
       items: [
         { href: '/customers', label: 'العملاء', icon: 'customers' },
         ...(office ? [{ href: '/credit', label: 'البيع الآجل', icon: 'credit' as const }] : []),
+        ...(office ? [{ href: '/cash', label: 'الخزنة', icon: 'cash' as const }] : []),
         ...(role !== 'warehouse' ? [{ href: '/expenses', label: 'المصاريف', icon: 'expenses' as const }] : []),
       ],
     },

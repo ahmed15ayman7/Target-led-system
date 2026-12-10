@@ -4,13 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import {
-  CalendarDays, CreditCard, Factory, FileText, Home, Package, Receipt, ShoppingCart,
+  Banknote, CalendarDays, CreditCard, Factory, FileText, Home, Package, Receipt, ShoppingCart,
   Tag, Truck, Users, Wallet, UserCog, type LucideIcon,
 } from 'lucide-react';
 
 export type IconKey =
   | 'home' | 'day' | 'sales' | 'quote' | 'vans' | 'orders' | 'customers'
-  | 'credit' | 'expenses' | 'stock' | 'suppliers' | 'products' | 'users';
+  | 'credit' | 'expenses' | 'stock' | 'suppliers' | 'products' | 'users' | 'cash';
 
 const ICONS: Record<IconKey, LucideIcon> = {
   home: Home,
@@ -26,6 +26,7 @@ const ICONS: Record<IconKey, LucideIcon> = {
   suppliers: Factory,
   products: Tag,
   users: UserCog,
+  cash: Banknote,
 };
 
 export type NavItem = { href: string; label: string; icon: IconKey; badge?: number };

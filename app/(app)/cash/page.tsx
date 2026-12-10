@@ -1,0 +1,306 @@
+import Link from 'next/link';
+import { requireRole } from '@/lib/auth';
+import { dmy, money, r2, todayCairo } from '@/lib/format';
+import { loadParties } from '@/lib/data';
+import { Card, Empty, Pill, Tile } from '@/components/ui';
+
+export const dynamic = 'force-dynamic';
+
+const METHODS = ['كاش', 'إنستاباي', 'فودافون كاش', 'تحويل بنكي', 'شيك'];
+
+type Row = {
+  key: string;
+  date: string;
+  label: string;
+  ref: string;
+  href?: string;
+  method: string | null;
+  kind: 'collect' | 'cashsale' | 'supplier' | 'expense';
+  inAmount: number;
+  outAmount: number;
+  note: string | null;
+};
+
+/** الخزنة: every movement of money, in and out, from rows the app already holds.
+ *
+ *  Where each line comes from:
+ *    in  — a payment recorded against a customer (a sale collection or a payment on
+ *          an old balance), with its own method and date;
+ *    in  — the cash of a sale with no customer. Those sales carry no payment row
+ *          (there is no customer account to credit), so the invoice itself is the
+ *          source: pay_type = cash, no party, and the money is the invoice total;
+ *    out — an expense;
+ *    out — a payment to a factory or a supplier.
+ *
+ *  Nothing is counted twice: a sale that has a payment row is counted from the
+ *  payment, never from the invoice. The balance starts at zero on the first
+ *  movement, because the app has no opening cash and no capital/withdrawal entry
+ *  yet — see the note under the table. */
+export default async function CashPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string; method?: string }>;
+}) {
+  const auth = await requireRole(['owner', 'accountant']);
+  const db = auth.db;
+  const sp = await searchParams;
+  const today = todayCairo();
+  const from = sp.from && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : today.slice(0, 7) + '-01';
+  const to = sp.to && /^\d{4}-\d{2}-\d{2}$/.test(sp.to) ? sp.to : today;
+  const method = sp.method && sp.method !== 'all' ? sp.method : 'all';
+
+  const parties = await loadParties(db);
+  const partyById = new Map(parties.map((p) => [p.id, p]));
+
+  const [{ data: payData }, { data: cashSaleData }, { data: expData }] = await Promise.all([
+    db
+      .from('payments')
+      .select('id,date,amount,method,reference,note,party_id,invoice_id')
+      .order('date', { ascending: true }),
+    db
+      .from('invoices')
+      .select('id,no,date,pay_type,status,note')
+      .eq('type', 'sale')
+      .is('party_id', null)
+      .eq('pay_type', 'cash'),
+    db
+      .from('expenses')
+      .select('id,date,category,amount,note,cancelled_at')
+      .order('date', { ascending: true }),
+  ]);
+
+  // sale numbers and totals for the cash sales that have no payment row
+  const cashSales = ((cashSaleData ?? []) as { id: string; no: string; date: string; status: string; note: string | null }[])
+    .filter((i) => i.status !== 'cancelled');
+  const cashSaleIds = cashSales.map((i) => i.id);
+  const { data: totData } = cashSaleIds.length
+    ? await db.from('v_invoice_totals').select('invoice_id,total').in('invoice_id', cashSaleIds)
+    : { data: [] as { invoice_id: string; total: number }[] };
+  const saleTotal = new Map<string, number>();
+  for (const t of (totData ?? []) as { invoice_id: string; total: number }[]) {
+    saleTotal.set(t.invoice_id, Number(t.total));
+  }
+
+  const rows: Row[] = [];
+
+  for (const p of (payData ?? []) as {
+    id: string; date: string; amount: number; method: string; reference: string | null;
+    note: string | null; party_id: string | null; invoice_id: string | null;
+  }[]) {
+    const party = p.party_id ? partyById.get(p.party_id) : undefined;
+    const isCustomer = party?.type === 'customer';
+    const amount = Number(p.amount);
+    rows.push({
+      key: 'p' + p.id,
+      date: p.date,
+      label: isCustomer ? `تحصيل من ${party?.name ?? 'عميل'}` : `دفعة لـ${party?.name ?? 'مورد'}`,
+      ref: p.invoice_id ? 'فاتورة' : 'على الحساب',
+      href: p.invoice_id ? (isCustomer ? `/sales/${p.invoice_id}` : `/purchases/${p.invoice_id}`) : undefined,
+      method: p.method,
+      kind: isCustomer ? 'collect' : 'supplier',
+      inAmount: isCustomer ? amount : 0,
+      outAmount: isCustomer ? 0 : amount,
+      note: p.reference ? `مرجع: ${p.reference}` : p.note,
+    });
+  }
+
+  for (const s of cashSales) {
+    const total = saleTotal.get(s.id) ?? 0;
+    if (!total) continue;
+    rows.push({
+      key: 's' + s.id,
+      date: s.date,
+      label: 'كاش فاتورة بدون عميل',
+      ref: s.no,
+      href: `/sales/${s.id}`,
+      method: 'كاش',
+      kind: 'cashsale',
+      inAmount: total,
+      outAmount: 0,
+      note: s.note,
+    });
+  }
+
+  for (const e of (expData ?? []) as {
+    id: string; date: string; category: string; amount: number; note: string | null; cancelled_at: string | null;
+  }[]) {
+    if (e.cancelled_at) continue; // a cancelled expense is not spending
+    rows.push({
+      key: 'e' + e.id,
+      date: e.date,
+      label: `مصروف · ${e.category}`,
+      ref: 'مصروف',
+      href: '/expenses',
+      method: null, // expenses do not record how they were paid
+      kind: 'expense',
+      inAmount: 0,
+      outAmount: Number(e.amount),
+      note: e.note,
+    });
+  }
+
+  rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.key < b.key ? -1 : 1));
+
+  // running balance over the whole ledger, so a filtered row still shows the real
+  // balance it left behind; the top figure is the balance at the end of the range
+  let running = 0;
+  const withRunning = rows.map((r) => {
+    running = r2(running + r.inAmount - r.outAmount);
+    return { ...r, running };
+  });
+  const balanceAtEnd = r2(
+    withRunning.filter((r) => r.date <= to).reduce((s, r) => s + r.inAmount - r.outAmount, 0),
+  );
+  const balanceBefore = r2(balanceAtEnd - withRunning
+    .filter((r) => r.date >= from && r.date <= to)
+    .reduce((s, r) => s + r.inAmount - r.outAmount, 0));
+
+  const inRange = withRunning.filter((r) => r.date >= from && r.date <= to);
+  // the app already shows a cash figure on /home and /day: صافي النقدية = التحصيل −
+  // المصاريف. This page does not replace it; it shows that number and the two things
+  // it leaves out, so both screens add up to the same story.
+  const collected = r2(inRange.filter((r) => r.kind === 'collect').reduce((s2, r) => s2 + r.inAmount, 0));
+  const cashSaleIn = r2(inRange.filter((r) => r.kind === 'cashsale').reduce((s2, r) => s2 + r.inAmount, 0));
+  const supplierOut = r2(inRange.filter((r) => r.kind === 'supplier').reduce((s2, r) => s2 + r.outAmount, 0));
+  const expensesOut = r2(inRange.filter((r) => r.kind === 'expense').reduce((s2, r) => s2 + r.outAmount, 0));
+  const appNetCash = r2(collected - expensesOut);
+  const shown = (method === 'all' ? inRange : inRange.filter((r) => (r.method ?? 'بدون طريقة') === method)).reverse();
+  const totalIn = r2(inRange.reduce((s, r) => s + r.inAmount, 0));
+  const totalOut = r2(inRange.reduce((s, r) => s + r.outAmount, 0));
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h2>الخزنة</h2>
+          <p>كل حركة فلوس داخلة أو خارجة، بالتاريخ وطريقة الدفع والرصيد بعدها.</p>
+        </div>
+        <div className="actions">
+          <form action="/cash" method="get" className="form-row" style={{ alignItems: 'flex-end' }}>
+            <div className="field">
+              <label>من</label>
+              <input type="date" name="from" defaultValue={from} />
+            </div>
+            <div className="field">
+              <label>إلى</label>
+              <input type="date" name="to" defaultValue={to} />
+            </div>
+            <div className="field">
+              <label>طريقة الدفع</label>
+              <select name="method" defaultValue={method}>
+                <option value="all">الكل</option>
+                {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+                <option value="بدون طريقة">بدون طريقة (مصاريف)</option>
+              </select>
+            </div>
+            <button className="btn sm" type="submit">اعرض</button>
+          </form>
+        </div>
+      </div>
+
+      <div className="tiles">
+        <Tile
+          label="صافي النقدية (زي الرئيسية)"
+          value={money(appNetCash)}
+          note="التحصيل − المصاريف"
+        />
+        <Tile label="كاش فواتير بدون عميل" value={money(cashSaleIn)} note="مش داخل في رقم الرئيسية" />
+        <Tile label="دفعات المصنع والموردين" value={money(supplierOut)} note="مش داخلة في رقم الرئيسية" />
+        <Tile
+          label="صافي حركة الخزنة"
+          value={money(r2(totalIn - totalOut))}
+          tone="lead"
+          note={`داخل ${money(totalIn)} · خارج ${money(totalOut)}`}
+        />
+      </div>
+
+      <Card title={`حركات الخزنة · ${dmy(from)} — ${dmy(to)}`}>
+        {shown.length === 0 ? (
+          <Empty title="مفيش حركات في الفترة دي">غيّر التاريخ أو طريقة الدفع.</Empty>
+        ) : (
+          <div className="tbl-wrap cards">
+            <table>
+              <thead>
+                <tr>
+                  <th>التاريخ</th>
+                  <th>البيان</th>
+                  <th>المرجع</th>
+                  <th>طريقة الدفع</th>
+                  <th className="n">داخل</th>
+                  <th className="n">خارج</th>
+                  <th className="n">الرصيد</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => (
+                  <tr key={r.key}>
+                    <td data-label="التاريخ" className="ltr">{dmy(r.date)}</td>
+                    <td data-label="البيان">
+                      {r.label}
+                      {r.note ? <div className="sub">{r.note}</div> : null}
+                    </td>
+                    <td data-label="المرجع">{r.href ? <Link href={r.href} className="sub">{r.ref}</Link> : r.ref}</td>
+                    <td data-label="طريقة الدفع">
+                      {r.method ? r.method : <Pill tone="mute">بدون طريقة</Pill>}
+                    </td>
+                    <td data-label="داخل" className="n">{r.inAmount ? money(r.inAmount) : '—'}</td>
+                    <td data-label="خارج" className="n">{r.outAmount ? money(r.outAmount) : '—'}</td>
+                    <td data-label="الرصيد" className="n">{money(r.running)}</td>
+                    <td>
+                      {r.href ? (
+                        <Link className="btn sm" href={r.href}>
+                          عرض
+                        </Link>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td data-label="التاريخ" colSpan={4}>إجمالي الفترة</td>
+                  <td data-label="داخل" className="n">{money(totalIn)}</td>
+                  <td data-label="خارج" className="n">{money(totalOut)}</td>
+                  <td data-label="الرصيد" className="n">{money(balanceAtEnd)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card title="إزاي الرقم ده متكوّن">
+        <div className="list">
+          <div className="row">
+            <div className="grow">صافي النقدية زي الرئيسية واليومية = التحصيل {money(collected)} − المصاريف {money(expensesOut)}</div>
+            <Pill tone="info">{money(appNetCash)}</Pill>
+          </div>
+          <div className="row">
+            <div className="grow">+ كاش فواتير البيع اللي من غير عميل (الفاتورة نفسها هي المصدر، مفيش سطر دفعة ليها)</div>
+            <Pill tone="ok">{money(cashSaleIn)}</Pill>
+          </div>
+          <div className="row">
+            <div className="grow">− دفعات المصنع والموردين (شيك، كاش، إنستاباي، فودافون كاش)</div>
+            <Pill tone="bad">{money(supplierOut)}</Pill>
+          </div>
+          <div className="row">
+            <div className="grow"><b>= صافي حركة الخزنة</b></div>
+            <Pill tone="acc">{money(r2(totalIn - totalOut))}</Pill>
+          </div>
+          <div className="row">
+            <div className="grow">
+              عمود «الرصيد» في الجدول تراكمي من أول حركة مسجلة، ومش رصيد الصندوق. النظام مفيهوش رصيد
+              افتتاحي للخزنة ولا تسجيل لفلوس المالك (رأس مال أو سحب)، ودفعات كتير خرجت من غير ما يكون
+              فيه مقابل مسجل داخل، فالرقم التراكمي بيطلع بالسالب ومش معناه إن الخزنة فاضية.
+            </div>
+          </div>
+          <div className="row">
+            <div className="grow">المصاريف مش بتسجل طريقة دفع في النظام، فبتظهر «بدون طريقة» وبتتحسب كاش.</div>
+          </div>
+        </div>
+      </Card>
+    </>
+  );
+}

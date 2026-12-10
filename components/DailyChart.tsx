@@ -236,8 +236,12 @@ export default function DailyChart({ days }: { days: DayPoint[] }) {
             <b className="r">{money(d.expenses)}</b>
           </div>
           <div>
-            <span>ربح</span>
+            <span>ربح إجمالي</span>
             <b className={d.profit < 0 ? 'r' : 'g'}>{money(d.profit)}</b>
+          </div>
+          <div>
+            <span>صافي بعد المصاريف</span>
+            <b className={d.profit - d.expenses < 0 ? 'r' : 'g'}>{money(d.profit - d.expenses)}</b>
           </div>
           <div>
             <span>فواتير</span>

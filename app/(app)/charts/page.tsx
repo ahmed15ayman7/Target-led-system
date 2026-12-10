@@ -87,6 +87,9 @@ export default async function ChartsPage({
   const totalSales = r2(days.reduce((s, d) => s + d.sales, 0));
   const totalExpenses = r2(days.reduce((s, d) => s + d.expenses, 0));
   const totalProfit = r2(days.reduce((s, d) => s + d.profit, 0));
+  // الربح فوق تكلفة البضاعة بس. الصافي هو اللي بعد المصاريف، والرقمين لازم
+  // يظهروا جنب بعض عشان محدش يقرا الإجمالي كأنه صافي.
+  const totalNet = r2(totalProfit - totalExpenses);
   const totalInvoices = days.reduce((s, d) => s + d.invoices, 0);
   const best = days.reduce<DayPoint | null>((m, d) => (!m || d.sales > m.sales ? d : m), null);
   const costUnknown = [...byDate.values()].some((a) => a.costUnknown);
@@ -133,7 +136,18 @@ export default async function ChartsPage({
       <div className="tiles">
         <Tile label="إجمالي المبيعات" value={money(totalSales)} note={`${fmt0(totalInvoices)} فاتورة`} tone="lead" />
         <Tile label="إجمالي المصاريف" value={money(totalExpenses)} note="مصاريف مسجلة، بدون الملغى" />
-        <Tile label="صافي الربح" value={money(totalProfit)} note="المبيعات − تكلفة البضاعة" tone={totalProfit >= 0 ? 'good' : 'bad'} />
+        <Tile
+          label="الربح الإجمالي"
+          value={money(totalProfit)}
+          note="المبيعات − تكلفة البضاعة، قبل المصاريف"
+          tone={totalProfit >= 0 ? 'good' : 'bad'}
+        />
+        <Tile
+          label="الصافي بعد المصاريف"
+          value={money(totalNet)}
+          note="الربح الإجمالي − المصاريف"
+          tone={totalNet >= 0 ? 'good' : 'bad'}
+        />
         <Tile
           label="أعلى يوم مبيعًا"
           value={best && best.sales > 0 ? money(best.sales) : '—'}
@@ -153,7 +167,10 @@ export default async function ChartsPage({
       >
         <DailyChart days={days} />
         <div className="chart-foot">
-          <span>المبيعات من فواتير البيع، والمصاريف من سطور المصاريف. المس كل يوم على الرسم تشوف أرقامه.</span>
+          <span>
+            المبيعات من فواتير البيع، والمصاريف من سطور المصاريف. المس كل يوم على الرسم تشوف أرقامه. «ربح إجمالي» يعني
+            المبيعات − تكلفة البضاعة قبل المصاريف، و«صافي» يعني بعد ما تتخصم مصاريف اليوم.
+          </span>
           {costUnknown ? <Pill tone="warn">فيه يوم تكلفته غير معروفة</Pill> : null}
         </div>
       </Card>
@@ -169,7 +186,8 @@ export default async function ChartsPage({
                   <th>اليوم</th>
                   <th className="n">مبيعات</th>
                   <th className="n">مصاريف</th>
-                  <th className="n">ربح</th>
+                  <th className="n">ربح إجمالي</th>
+                  <th className="n">صافي بعد المصاريف</th>
                   <th className="n">فواتير</th>
                   <th />
                 </tr>
@@ -182,7 +200,10 @@ export default async function ChartsPage({
                     </td>
                     <td data-label="مبيعات" className="n">{d.sales ? money(d.sales) : '—'}</td>
                     <td data-label="مصاريف" className="n">{d.expenses ? money(d.expenses) : '—'}</td>
-                    <td data-label="ربح" className="n">{d.sales || d.invoices ? money(d.profit) : '—'}</td>
+                    <td data-label="ربح إجمالي" className="n">{d.sales || d.invoices ? money(d.profit) : '—'}</td>
+                    <td data-label="صافي بعد المصاريف" className="n">
+                      {d.sales || d.invoices || d.expenses ? money(r2(d.profit - d.expenses)) : '—'}
+                    </td>
                     <td data-label="فواتير" className="n">{d.invoices || '—'}</td>
                     <td>
                       <Link className="btn sm" href={`/day?date=${d.date}`}>
@@ -197,7 +218,8 @@ export default async function ChartsPage({
                   <td data-label="اليوم">إجمالي الفترة</td>
                   <td data-label="مبيعات" className="n">{money(totalSales)}</td>
                   <td data-label="مصاريف" className="n">{money(totalExpenses)}</td>
-                  <td data-label="ربح" className="n">{money(totalProfit)}</td>
+                  <td data-label="ربح إجمالي" className="n">{money(totalProfit)}</td>
+                  <td data-label="صافي بعد المصاريف" className="n">{money(totalNet)}</td>
                   <td data-label="فواتير" className="n">{fmt0(totalInvoices)}</td>
                   <td />
                 </tr>

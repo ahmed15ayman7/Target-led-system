@@ -113,14 +113,17 @@ export async function loadPayments(
 
 export async function loadExpenses(
   db: Db,
-  opts: { from?: string; to?: string; vanId?: string | null } = {},
+  opts: { from?: string; to?: string; vanId?: string | null; includeCancelled?: boolean } = {},
 ): Promise<Expense[]> {
   let q = db.from('expenses').select('*').order('date', { ascending: false });
   if (opts.from) q = q.gte('date', opts.from);
   if (opts.to) q = q.lte('date', opts.to);
   if (opts.vanId === null) q = q.is('van_id', null);
   else if (opts.vanId) q = q.eq('van_id', opts.vanId);
-  return ok<Expense[]>(await q, 'expenses');
+  const rows = await ok<Expense[]>(await q, 'expenses');
+  // a cancelled expense keeps its row so the month stays explainable, but it is not
+  // spending any more: only the expenses screen asks to see them
+  return opts.includeCancelled ? rows : rows.filter((e) => !e.cancelled_at);
 }
 
 export type StockRow = { product_id: string; van_id: string | null; qty: number };

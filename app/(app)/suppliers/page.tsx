@@ -70,6 +70,29 @@ export default async function SuppliersPage() {
 
       <div style={{ height: 16 }} />
 
+      <Card title="كشف حساب المصنع أو المورد">
+        {[...factoryParties, ...supplierParties].length === 0 ? (
+          <Empty title="مفيش مصنعين أو موردين">ضيفهم من العملاء والموردين الأول.</Empty>
+        ) : (
+          <div className="list">
+            {[...factoryParties, ...supplierParties].map((p) => (
+              <div className="row" key={p.id}>
+                <div className="grow">
+                  {p.name}
+                  <div className="sub">{p.type === 'factory' ? 'مصنع' : 'مورد'}{p.phone ? ` · ${p.phone}` : ''}</div>
+                </div>
+                <Pill tone={(balances.get(p.id) ?? 0) > 0 ? 'warn' : 'mute'}>{money(balances.get(p.id) ?? 0)}</Pill>
+                <Link className="btn sm" href={`/suppliers/${p.id}`}>
+                  كشف الحساب
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <div style={{ height: 16 }} />
+
       <Card title="فواتير الشراء">
         {invoices.length === 0 ? (
           <Empty title="مفيش فواتير شراء">سجّل أول فاتورة من الفورم فوق.</Empty>

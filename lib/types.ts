@@ -144,6 +144,22 @@ export type Expense = {
   amount: number;
   van_id: string | null;
   note: string | null;
+  updated_at?: string | null;
+  updated_by?: string | null;
+  cancelled_at?: string | null;
+  cancelled_by?: string | null;
+  cancel_reason?: string | null;
+};
+
+/** one line of the change log of an expense: who changed what, and when */
+export type ExpenseEdit = {
+  id: string;
+  expense_id: string;
+  action: 'create' | 'update' | 'cancel' | 'restore';
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  changed_by: string | null;
+  changed_at: string;
 };
 
 export type StoreOrder = {

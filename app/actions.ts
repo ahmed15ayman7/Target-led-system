@@ -28,7 +28,7 @@ function done(paths: string[], id?: string): ActionResult {
  *  supabase/migrations/0003_write_functions.sql. */
 const JSONB_FNS = new Set([
   'save_sale_invoice', 'save_purchase_invoice', 'save_transfer', 'save_van_day', 'save_quote',
-  'set_product_price', 'receive_invoice_lines',
+  'set_product_price', 'receive_invoice_lines', 'save_expense',
 ]);
 
 async function rpc(fn: string, payload: Record<string, unknown>) {
@@ -203,6 +203,8 @@ export async function setPartyActive(id: string, active: boolean): Promise<Actio
 }
 
 // --------------------------------------------------------------- expenses
+/** New or edited expense. Goes through save_expense so the change lands with its
+ *  audit row (who changed what, before and after) in the same transaction. */
 export async function saveExpense(payload: {
   id?: string;
   date: string;
@@ -212,28 +214,30 @@ export async function saveExpense(payload: {
   note?: string | null;
 }): Promise<ActionResult> {
   try {
+    const id = await rpc('save_expense', { ...payload });
+    return done(['/expenses', '/home', '/day', '/vans'], id ?? undefined);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** A delete keeps the row and marks it cancelled: the month total drops it, but the
+ *  page still shows what was removed, by whom and why. */
+export async function cancelExpense(id: string, reason?: string | null): Promise<ActionResult> {
+  try {
     const auth = await requireAuth();
-    const row = {
-      date: payload.date,
-      category: payload.category,
-      amount: payload.amount,
-      van_id: payload.van_id ?? null,
-      note: payload.note ?? null,
-    };
-    const res = payload.id
-      ? await auth.db.from('expenses').update(row).eq('id', payload.id)
-      : await auth.db.from('expenses').insert(row);
-    if (res.error) throw new Error(res.error.message);
+    const { error } = await auth.db.rpc('cancel_expense', { p_expense: id, p_reason: reason ?? null });
+    if (error) throw new Error(error.message);
     return done(['/expenses', '/home', '/day', '/vans']);
   } catch (e) {
     return fail(e);
   }
 }
 
-export async function deleteExpense(id: string): Promise<ActionResult> {
+export async function restoreExpense(id: string): Promise<ActionResult> {
   try {
     const auth = await requireAuth();
-    const { error } = await auth.db.from('expenses').delete().eq('id', id);
+    const { error } = await auth.db.rpc('restore_expense', { p_expense: id });
     if (error) throw new Error(error.message);
     return done(['/expenses', '/home', '/day', '/vans']);
   } catch (e) {

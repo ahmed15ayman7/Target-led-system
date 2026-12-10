@@ -11,6 +11,12 @@ export type DayPoint = {
   invoices: number;
 };
 
+/** 2026-12-01 -> 1/12: the same day/month order the rest of the app prints. */
+function shortDate(iso: string) {
+  const [, m, d] = iso.split('-');
+  return `${Number(d)}/${Number(m)}`;
+}
+
 const GREEN = '#35D399';
 const RED = '#FF6B6B';
 const GOLD = '#F3C77B';
@@ -56,8 +62,13 @@ export default function DailyChart({ days }: { days: DayPoint[] }) {
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    setW(el.clientWidth);
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const pad = parseFloat(cs.paddingLeft || '0') + parseFloat(cs.paddingRight || '0');
+      setW(Math.max(0, el.clientWidth - pad));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -165,7 +176,7 @@ export default function DailyChart({ days }: { days: DayPoint[] }) {
                 fontSize={w < 560 ? 9.5 : 10.5}
                 textAnchor={i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'}
               >
-                {dmy(day.date).slice(0, 5)}
+                {shortDate(day.date)}
               </text>
             ) : null,
           )}

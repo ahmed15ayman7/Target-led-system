@@ -2,6 +2,7 @@ import { requireRole } from '@/lib/auth';
 import { loadLastPriceChange, loadPackaging, loadProductCosts, loadProducts } from '@/lib/data';
 import { Card, Empty, Tile } from '@/components/ui';
 import PricesView from '@/components/PricesView';
+import ProductForm from '@/components/ProductForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,12 @@ export default async function ProductsPage() {
   const canEdit = auth.profile.role === 'owner' || auth.profile.role === 'accountant';
 
   const active = products.filter((p) => p.active);
+  // next free code, so a new item opens with one already filled in
+  const nums = products
+    .map((p) => /^(\w*?)(\d+)$/.exec(String(p.code ?? '')))
+    .filter(Boolean)
+    .map((m) => Number(m![2]));
+  const nextCode = 'p' + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(2, '0');
   const missing = active.filter((p) => !Number(p.wholesale_price));
 
   return (
@@ -26,6 +33,7 @@ export default async function ProductsPage() {
         <div>
           <h2>الأصناف والأسعار</h2>
         </div>
+        <ProductForm packaging={packagingRows} nextCode={nextCode} canEdit={canEdit} />
       </div>
 
       <div className="tiles">

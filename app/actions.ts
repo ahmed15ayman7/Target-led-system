@@ -370,14 +370,30 @@ export async function saveCount(payload: {
 }
 
 // --------------------------------------------------------------- products
+/** The next pNN code, so a new item never waits on someone inventing one. */
+async function nextProductCode(db: Awaited<ReturnType<typeof requireAuth>>['db']): Promise<string> {
+  const { data } = await db.from('products').select('code');
+  const rows = (data ?? []) as { code: string | null }[];
+  const nums = rows
+    .map((r) => /^([a-zA-Z]*)(\d+)$/.exec(String(r.code ?? '')))
+    .filter(Boolean)
+    .map((m) => Number(m![2]));
+  const prefix = 'p';
+  return prefix + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(2, '0');
+}
+
 export async function saveProduct(payload: Record<string, unknown>): Promise<ActionResult> {
   try {
     const auth = await requireAuth();
     const id = payload.id as string | undefined;
+    const name = String(payload.name ?? '').trim();
+    const perCarton = Number(payload.per_carton || 0);
+    if (!name) return { ok: false, error: 'اكتب اسم الصنف.' };
+    if (!(perCarton > 0)) return { ok: false, error: 'اكتب عدد القطع في الكرتونة.' };
     const row: Record<string, unknown> = {
-      name: payload.name,
+      name,
       group: payload.group || 'lamp',
-      per_carton: Number(payload.per_carton || 1),
+      per_carton: perCarton,
       factory_price: Number(payload.factory_price || 0),
       box_id: payload.box_id || null,
       carton_id: payload.carton_id || null,
@@ -386,16 +402,23 @@ export async function saveProduct(payload: Record<string, unknown>): Promise<Act
       active: payload.active === undefined ? true : Boolean(payload.active),
     };
     if (payload.wholesale_price !== undefined) {
-      row.wholesale_price = Number(payload.wholesale_price || 0);
+      const price = Number(payload.wholesale_price || 0);
+      // An item created with no selling price is sellable at zero by mistake in the
+      // sale form, so a new item has to carry one.
+      if (!(price > 0)) return { ok: false, error: 'سعر الجملة مطلوب، مش ينفع يتسجل صفر.' };
+      row.wholesale_price = price;
       // A price typed by hand in the app is a confirmed price.
       row.wholesale_price_confirmed = true;
+    } else if (!id) {
+      return { ok: false, error: 'سعر الجملة مطلوب، مش ينفع يتسجل صفر.' };
     }
     if (id) {
       const { error } = await auth.db.from('products').update(row).eq('id', id);
       if (error) throw new Error(error.message);
       return done(['/products', '/stock', '/store', '/sales'], id);
     }
-    const { data, error } = await auth.db.from('products').insert({ ...row, id: payload.code, code: payload.code }).select('id').single();
+    const code = String(payload.code ?? '').trim() || (await nextProductCode(auth.db));
+    const { data, error } = await auth.db.from('products').insert({ ...row, id: code, code }).select('id').single();
     if (error) throw new Error(error.message);
     return done(['/products', '/stock'], data?.id);
   } catch (e) {

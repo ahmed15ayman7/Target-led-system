@@ -24,6 +24,7 @@ function navFor(role: Role): NavGroup[] {
       items: [
         { href: '/home', label: 'الرئيسية', icon: 'home' },
         { href: '/day', label: 'اليومية', icon: 'day' },
+        ...(office ? [{ href: '/charts', label: 'الشارتس', icon: 'charts' as const }] : []),
       ],
     },
     {

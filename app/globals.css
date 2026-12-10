@@ -198,6 +198,29 @@ input.cell:focus{border-color:var(--brand);outline:none}
 .field input,.field select,.field textarea{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;width:100%}
 .field input:focus,.field select:focus,.field textarea:focus,input.cell:focus,.lines select:focus,.lines input:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)}
 .form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+/* charts page: navy card, gold labels, green sales / red expenses */
+.chart-card{position:relative;overflow:hidden;border-color:rgba(255,255,255,.1);color:#fff;background:linear-gradient(165deg,#17356F 0%,#0F2558 52%,#0A1B41 100%);margin-bottom:16px}
+.chart-card::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(115% 85% at 88% -20%,rgba(240,138,36,.20),transparent 58%),radial-gradient(80% 60% at 0% 110%,rgba(53,211,153,.10),transparent 60%)}
+.chart-card>header{position:relative;border-bottom:1px solid rgba(255,255,255,.1);padding:14px 18px}
+.chart-card>header h3{color:#fff;font-size:15.5px}
+.chart-legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.chart-legend span{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:rgba(255,255,255,.82);font-weight:600}
+.chart-legend i{width:9px;height:9px;border-radius:50%;display:block;box-shadow:0 0 10px currentColor}
+.chart-wrap{position:relative;padding:12px 6px 4px}
+.chart-wrap svg{display:block;width:100%;touch-action:pan-y}
+.chart-tip{position:absolute;top:8px;transform:translateX(-50%);min-width:158px;padding:9px 12px;border-radius:12px;background:rgba(6,16,38,.94);border:1px solid rgba(255,255,255,.16);box-shadow:0 14px 34px rgba(0,0,0,.4);pointer-events:none;backdrop-filter:blur(6px)}
+.chart-tip .ttl{color:#F3C77B;font-size:12px;font-weight:700;margin-bottom:5px;white-space:nowrap}
+.chart-tip div{display:flex;justify-content:space-between;gap:14px;font-size:12.5px;line-height:1.75;color:#fff}
+.chart-tip div span{color:rgba(255,255,255,.62)}
+.chart-tip div b{font-weight:700;font-variant-numeric:tabular-nums}
+.chart-tip b.g{color:#35D399}
+.chart-tip b.r{color:#FF6B6B}
+.chart-foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 18px 14px;border-top:1px solid rgba(255,255,255,.09);color:rgba(255,255,255,.6);font-size:12.5px}
+@media(max-width:560px){
+  .chart-tip{min-width:140px;padding:8px 10px}
+  .chart-card>header{padding:12px 14px}
+  .chart-foot{padding:10px 14px 12px}
+}
 /* filter bar: one row of labelled controls, full width under the page head */
 .filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:16px}
 .filters .field{flex:0 0 auto;width:152px}

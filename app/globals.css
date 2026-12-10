@@ -227,6 +227,21 @@ input.cell:focus{border-color:var(--brand);outline:none}
   .chart-card>header{padding:12px 14px}
   .chart-foot{padding:10px 14px 12px}
 }
+/* weekly report: one block per invoice, kept whole when printed */
+.inv-list{display:flex;flex-direction:column;gap:10px;padding:12px 16px 16px}
+.inv-block{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.inv-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:9px 12px;background:var(--surface-2);border-bottom:1px solid var(--line);font-size:13px}
+.inv-head .nm{font-weight:700}
+.inv-head .sp{flex:1}
+.inv-block table{font-size:13px}
+.inv-block td,.inv-block th{padding:6px 10px}
+@media print{
+  .inv-list{padding:8px 12px 12px;gap:8px}
+  .inv-block{break-inside:avoid;page-break-inside:avoid}
+  .inv-head{padding:6px 10px;font-size:10.5px;gap:6px 10px}
+  .inv-block table{font-size:10px}
+  .inv-block td,.inv-block th{padding:4px 7px}
+}
 /* filter bar: one row of labelled controls, full width under the page head */
 .filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:16px}
 .filters .field{flex:0 0 auto;width:152px}

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
 import { addDays, dmy, fmt0, longDateAr, money, r2, todayCairo, weekdayAr } from '@/lib/format';
-import { loadExpenses, loadPackaging, loadParties, loadPayments, loadProducts } from '@/lib/data';
+import { loadExpenses, loadPackaging, loadParties, loadPayments, loadProducts, loadVans } from '@/lib/data';
 import { loadInvoicesWithLines } from '@/lib/data-extra';
 import { invoiceTotal, unitCostParts } from '@/lib/rules';
 import PrintButton from '@/components/PrintButton';
@@ -34,18 +34,20 @@ export default async function WeekReportPage({
   const start = weekStartOf(anchor);
   const end = addDays(start, 6);
 
-  const [invoices, payments, expenses, parties, products, packaging] = await Promise.all([
+  const [invoices, payments, expenses, parties, products, packaging, vans] = await Promise.all([
     loadInvoicesWithLines(db, { type: 'sale', from: start, to: end }),
     loadPayments(db, { from: start, to: end }),
     loadExpenses(db, { from: start, to: end }),
     loadParties(db),
     loadProducts(db, auth.profile.role),
     loadPackaging(db),
+    loadVans(db, true),
   ]);
 
   const productMap = new Map(products.map((p) => [p.id, p]));
   const packMap = new Map(packaging.map((p) => [p.id, p]));
   const partyMap = new Map(parties.map((p) => [p.id, p]));
+  const vanMap = new Map(vans.map((v) => [v.id, v]));
   const isCustomer = (id: string | null) => (id ? partyMap.get(id)?.type === 'customer' : false);
 
   // مدفوع على كل فاتورة، عشان الآجل يتحسب من الصفوف نفسها
@@ -68,6 +70,11 @@ export default async function WeekReportPage({
   let invoiceCount = 0;
   let costUnknown = false;
   const creditRows = new Map<string, { name: string; invoiced: number; paid: number; credit: number }>();
+  const invoiceRows: {
+    id: string; no: string; date: string; party: string; payType: string;
+    total: number; paid: number; open: number;
+    lines: { name: string; qty: number; price: number; total: number }[];
+  }[] = [];
   let cashInvoicesWithRemainder = 0;
 
   for (const inv of invoices) {
@@ -96,6 +103,22 @@ export default async function WeekReportPage({
 
     const paid = paidByInvoice.get(inv.id) ?? 0;
     const open = r2(total - paid);
+    invoiceRows.push({
+      id: inv.id,
+      no: inv.no,
+      date: inv.date,
+      party: inv.party_id ? partyMap.get(inv.party_id)?.name ?? '—' : 'بدون عميل',
+      payType: inv.pay_type,
+      total,
+      paid,
+      open,
+      lines: (inv.invoice_lines ?? []).map((l) => ({
+        name: l.name,
+        qty: Number(l.qty),
+        price: Number(l.price),
+        total: Number(l.total),
+      })),
+    });
     if (inv.pay_type === 'credit' && inv.party_id) {
       const row = creditRows.get(inv.party_id) ?? {
         name: partyMap.get(inv.party_id)?.name ?? 'عميل',
@@ -138,6 +161,8 @@ export default async function WeekReportPage({
       .reduce((s, i) => s + invoiceTotal(i, i.invoice_lines ?? []), 0),
   );
 
+  invoiceRows.sort((a, b) => (a.date === b.date ? a.no.localeCompare(b.no) : a.date.localeCompare(b.date)));
+
   const credits = [...creditRows.values()]
     .map((c) => {
       const capped = r2(Math.min(c.credit, CREDIT_CAP));
@@ -176,10 +201,7 @@ export default async function WeekReportPage({
         <Tile label="التحصيل من العملاء" value={money(collected)} note="دفعات مسجلة في الأسبوع" />
       </div>
 
-      <Card
-        title="الآجل في التقرير"
-        actions={<Pill tone="warn">سقف {money(CREDIT_CAP)} للعميل</Pill>}
-      >
+      <Card title="الآجل في التقرير">
         {credits.length === 0 ? (
           <Empty title="مفيش بيع آجل في الأسبوع ده">كل فواتير الأسبوع اتدفعت.</Empty>
         ) : (
@@ -220,18 +242,6 @@ export default async function WeekReportPage({
             </table>
           </div>
         )}
-        <div className="pad" style={{ paddingTop: 0 }}>
-          <div className="note warn">
-            الآجل في التقرير محسوب بقاعدة عرض: {money(CREDIT_CAP)} كحد أقصى للعميل الواحد في الأسبوع، وأي زيادة عليه
-            بتتعرض «مدفوع». الرقم الحقيقي للآجل هو عمود «الآجل الحقيقي»، والفرق بينه وبين المعروض مكتوب في عمود
-            «اتحوّل لمدفوع» ({money(creditMoved)} هذا الأسبوع). مفيش أي فاتورة أو دفعة أو حساب عميل اتغير عشان القاعدة دي.
-            {cashInvoicesWithRemainder > 0 ? (
-              <>
-                {' '}وفي {money(cashInvoicesWithRemainder)} باقي غير محصّل على فواتير كاش (مش آجل، بس لسه دين على العميل).
-              </>
-            ) : null}
-          </div>
-        </div>
       </Card>
 
       <Card title="حركة الأسبوع يوم بيوم">
@@ -278,6 +288,94 @@ export default async function WeekReportPage({
             </tfoot>
           </table>
         </div>
+      </Card>
+
+      <Card title="تفاصيل الفواتير">
+        {invoiceRows.length === 0 ? (
+          <Empty title="مفيش فواتير في الأسبوع ده" />
+        ) : (
+          <div className="inv-list">
+            {invoiceRows.map((inv) => (
+              <div className="inv-block" key={inv.id}>
+                <div className="inv-head">
+                  <b className="code">{inv.no}</b>
+                  <span>{dmy(inv.date)}</span>
+                  <span className="sub">{weekdayAr(inv.date)}</span>
+                  <span className="nm">{inv.party}</span>
+                  <Pill tone={inv.payType === 'credit' ? 'warn' : 'ok'}>
+                    {inv.payType === 'credit' ? 'آجل' : 'كاش'}
+                  </Pill>
+                  <span className="sp" />
+                  <span>الإجمالي <b>{money(inv.total)}</b></span>
+                  <span>مدفوع <b>{money(inv.paid)}</b></span>
+                  <span>الباقي <b>{money(inv.open)}</b></span>
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>الصنف</th>
+                      <th className="n">الكمية</th>
+                      <th className="n">السعر</th>
+                      <th className="n">الإجمالي</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {inv.lines.map((l, i) => (
+                      <tr key={i}>
+                        <td data-label="الصنف">{l.name}</td>
+                        <td data-label="الكمية" className="n">{fmt0(l.qty)}</td>
+                        <td data-label="السعر" className="n">{money(l.price)}</td>
+                        <td data-label="الإجمالي" className="n">{money(l.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card title="تفاصيل المصاريف">
+        {expenses.length === 0 ? (
+          <Empty title="مفيش مصاريف في الأسبوع ده" />
+        ) : (
+          <div className="tbl-wrap cards">
+            <table>
+              <thead>
+                <tr>
+                  <th>التاريخ</th>
+                  <th>البند</th>
+                  <th className="n">المبلغ</th>
+                  <th>العربية</th>
+                  <th>ملاحظة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...expenses]
+                  .sort((a, b) => a.date.localeCompare(b.date))
+                  .map((e) => (
+                    <tr key={e.id}>
+                      <td data-label="التاريخ" className="ltr">{dmy(e.date)}</td>
+                      <td data-label="البند">{e.category}</td>
+                      <td data-label="المبلغ" className="n">{money(e.amount)}</td>
+                      <td data-label="العربية">{e.van_id ? vanMap.get(e.van_id)?.name ?? '—' : 'عام'}</td>
+                      <td data-label="ملاحظة" className="sub">{e.note ?? '—'}</td>
+                    </tr>
+                  ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td data-label="التاريخ">الإجمالي</td>
+                  <td />
+                  <td className="n">{money(totalExpenses)}</td>
+                  <td />
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
       </Card>
 
       <Card title="تفصيل النقدية">

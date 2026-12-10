@@ -166,7 +166,7 @@ export default async function WeekReportPage({
   // والسقف بيتوزع على فواتير العميل بالترتيب. البيانات نفسها ما بتتغيرش.
   const capLeft = new Map<string, number>();
   for (const inv of invoiceRows) {
-    if (!inv.partyKey) {
+    if (!inv.partyKey || inv.payType !== 'credit') {
       inv.shownOpen = 0;
       inv.shownPaid = inv.total;
       continue;

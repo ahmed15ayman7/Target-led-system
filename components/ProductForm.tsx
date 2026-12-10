@@ -52,12 +52,15 @@ export default function ProductForm({
 
   const set = (k: keyof Draft, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
 
-  // the same sum the price list shows, so the number he types can be checked before saving
+  // the same sum the price list shows (rules §2): the cost needs both packaging items,
+  // and without them the app treats the cost as unknown rather than dropping the packaging
   const perCarton = num(f.per_carton);
-  const cost = num(f.factory_price) + Number(box?.price ?? 0)
-    + (perCarton > 0 ? Number(carton?.price ?? 0) / perCarton : 0);
+  const boxPrice = Number(box?.price ?? 0);
+  const cartonPrice = Number(carton?.price ?? 0);
+  const costKnown = boxPrice > 0 && cartonPrice > 0 && perCarton > 0;
+  const cost = costKnown ? num(f.factory_price) + boxPrice + cartonPrice / perCarton : null;
   const price = num(f.wholesale_price);
-  const margin = cost > 0 && price > 0 ? ((price - cost) / cost) * 100 : null;
+  const margin = cost && cost > 0 && price > 0 ? ((price - cost) / cost) * 100 : null;
 
   const save = () => {
     setError(null);
@@ -170,10 +173,15 @@ export default function ProductForm({
         </div>
         <div className="field span">
           <div className="sub">
-            التكلفة {cost > 0 ? cost.toFixed(2) : '—'} ج.م
+            التكلفة {cost !== null ? cost.toFixed(2) + ' ج.م' : 'مش معروفة'} 
             {margin !== null ? ` · الربح ${margin.toFixed(1)}%` : ''}
             {price > 0 && perCarton > 0 ? ` · الكرتونة ${(price * perCarton).toLocaleString('en-US')} ج.م` : ''}
           </div>
+          {!costKnown ? (
+            <div className="note warn">
+              من غير العلبة والكرتونة التكلفة مش هتتحسب كاملة، والربح هيطلع على سعر المصنع بس.
+            </div>
+          ) : null}
         </div>
         <div className="span">
           <button className="btn primary" type="button" onClick={save} disabled={pending}>

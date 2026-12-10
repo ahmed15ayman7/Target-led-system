@@ -322,6 +322,8 @@ textarea.paste{min-height:150px;width:100%;border:1px solid var(--line);border-r
   .doc{box-shadow:none;width:100%;border-radius:0}
   /* a report prints as paper: no shadows, no card splits, tighter rows */
   .card,.tile,.note{box-shadow:none}
+  /* entrance animations would print blank */
+  .tile,.sheet{animation:none!important;opacity:1!important;transform:none!important}
   .tile,.note{break-inside:avoid}
   /* a long section flows across pages; only its header and its blocks stay whole */
   .card{break-inside:auto}

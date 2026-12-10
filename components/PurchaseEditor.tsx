@@ -135,7 +135,7 @@ export default function PurchaseEditor({
         </div>
         <div className="field">
           <label>التاريخ</label>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input lang="en-GB" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
         <div className="field span">
           <label>ملاحظة</label>

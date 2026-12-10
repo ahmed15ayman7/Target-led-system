@@ -180,11 +180,11 @@ export default async function CashPage({
       <form className="filters" action="/cash" method="get">
         <div className="field">
           <label htmlFor="f-from">من</label>
-          <input id="f-from" type="date" name="from" defaultValue={from} />
+          <input id="f-from" lang="en-GB" type="date" name="from" defaultValue={from} />
         </div>
         <div className="field">
           <label htmlFor="f-to">إلى</label>
-          <input id="f-to" type="date" name="to" defaultValue={to} />
+          <input id="f-to" lang="en-GB" type="date" name="to" defaultValue={to} />
         </div>
         <div className="field wide">
           <label htmlFor="f-method">طريقة الدفع</label>

@@ -327,7 +327,7 @@ export default function InvoiceEditor(props: EditorProps) {
 
             <div className="field">
               <label>التاريخ</label>
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <input lang="en-GB" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
 
             {!purchase ? (
@@ -379,7 +379,7 @@ export default function InvoiceEditor(props: EditorProps) {
               <div className="field">
                 <label>ميعاد السداد</label>
                 <input
-                  type="date"
+                  lang="en-GB" type="date"
                   value={dueDate || addDays(date, Number(party?.credit_days || 15) || 15)}
                   onChange={(e) => setDueDate(e.target.value)}
                 />
@@ -587,7 +587,7 @@ export default function InvoiceEditor(props: EditorProps) {
                 </div>
                 <div className="field">
                   <label>تاريخ الدفعة</label>
-                  <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
+                  <input lang="en-GB" type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
                 </div>
               </div>
               <button

@@ -109,7 +109,7 @@ export default function ExpenseEditor(props: ExpenseEditorProps) {
           <div className="form-row">
             <div className="field">
               <label>التاريخ</label>
-              <input type="date" value={date} onChange={(ev) => setDate(ev.target.value)} disabled={cancelled} />
+              <input lang="en-GB" type="date" value={date} onChange={(ev) => setDate(ev.target.value)} disabled={cancelled} />
             </div>
             <div className="field">
               <label>البند</label>

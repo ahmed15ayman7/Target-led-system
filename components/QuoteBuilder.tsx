@@ -395,7 +395,7 @@ export default function QuoteBuilder({
               </div>
               <div className="field">
                 <label htmlFor="q-date">تاريخ البيان</label>
-                <input id="q-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <input id="q-date" lang="en-GB" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
               </div>
               <div className="field">
                 <label htmlFor="q-valid">سارٍ لمدة (يوم)</label>

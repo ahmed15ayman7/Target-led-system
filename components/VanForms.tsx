@@ -131,7 +131,7 @@ export default function VanForms({
             </div>
             <div className="field">
               <label>التاريخ</label>
-              <input type="date" value={loadDate} onChange={(e) => setLoadDate(e.target.value)} />
+              <input lang="en-GB" type="date" value={loadDate} onChange={(e) => setLoadDate(e.target.value)} />
             </div>
           </div>
           <div className="tbl-wrap">
@@ -204,7 +204,7 @@ export default function VanForms({
             <div className="field">
               <label>التاريخ</label>
               <input
-                type="date"
+                lang="en-GB" type="date"
                 value={closeDate}
                 onChange={(e) => {
                   setCloseDate(e.target.value);

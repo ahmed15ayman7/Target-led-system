@@ -134,7 +134,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           <form action={addExpense} className="pad form-row">
             <div className="field">
               <label>التاريخ</label>
-              <input type="date" name="date" defaultValue={today} />
+              <input lang="en-GB" type="date" name="date" defaultValue={today} />
             </div>
             <div className="field">
               <label>البند</label>

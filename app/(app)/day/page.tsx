@@ -68,7 +68,7 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
         <div className="actions datenav">
           <Link className="btn sm" href={`/day?date=${addDays(date, -1)}`}>اليوم اللي فات</Link>
           <form action="/day" method="get">
-            <input type="date" name="date" defaultValue={date} />
+            <input lang="en-GB" type="date" name="date" defaultValue={date} />
             <button className="btn sm" type="submit">اعرض</button>
           </form>
           <Link className="btn sm" href={`/day?date=${addDays(date, 1)}`}>اليوم اللي بعده</Link>

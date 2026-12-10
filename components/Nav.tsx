@@ -5,12 +5,12 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import {
   Banknote, CalendarDays, CreditCard, Factory, FileText, Home, Package, Receipt, ShoppingCart,
-  Tag, Truck, Users, Wallet, UserCog, LineChart, type LucideIcon,
+  Tag, Truck, Users, Wallet, UserCog, LineChart, FileBarChart, type LucideIcon,
 } from 'lucide-react';
 
 export type IconKey =
   | 'home' | 'day' | 'sales' | 'quote' | 'vans' | 'orders' | 'customers'
-  | 'credit' | 'expenses' | 'stock' | 'suppliers' | 'products' | 'users' | 'cash' | 'charts';
+  | 'credit' | 'expenses' | 'stock' | 'suppliers' | 'products' | 'users' | 'cash' | 'charts' | 'report';
 
 const ICONS: Record<IconKey, LucideIcon> = {
   home: Home,
@@ -28,6 +28,7 @@ const ICONS: Record<IconKey, LucideIcon> = {
   users: UserCog,
   cash: Banknote,
   charts: LineChart,
+  report: FileBarChart,
 };
 
 export type NavItem = { href: string; label: string; icon: IconKey; badge?: number };

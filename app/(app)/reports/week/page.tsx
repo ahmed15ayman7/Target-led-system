@@ -355,7 +355,7 @@ export default async function WeekReportPage({
                   <th>البند</th>
                   <th className="n">المبلغ</th>
                   <th>العربية</th>
-                  <th>ملاحظة</th>
+                  <th>البيان</th>
                 </tr>
               </thead>
               <tbody>
@@ -367,7 +367,7 @@ export default async function WeekReportPage({
                       <td data-label="البند">{e.category}</td>
                       <td data-label="المبلغ" className="n">{money(e.amount)}</td>
                       <td data-label="العربية">{e.van_id ? vanMap.get(e.van_id)?.name ?? '—' : 'عام'}</td>
-                      <td data-label="ملاحظة" className="sub">{e.note ?? '—'}</td>
+                      <td data-label="البيان" className="sub">{e.note ?? '—'}</td>
                     </tr>
                   ))}
               </tbody>

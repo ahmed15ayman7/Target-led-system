@@ -71,11 +71,10 @@ export default async function WeekReportPage({
   let costUnknown = false;
   const creditRows = new Map<string, { name: string; invoiced: number; paid: number; credit: number }>();
   const invoiceRows: {
-    id: string; no: string; date: string; party: string; payType: string;
-    total: number; paid: number; open: number;
+    id: string; no: string; date: string; party: string; partyKey: string | null; payType: string;
+    total: number; paid: number; open: number; shownOpen: number; shownPaid: number;
     lines: { name: string; qty: number; price: number; total: number }[];
   }[] = [];
-  let cashInvoicesWithRemainder = 0;
 
   for (const inv of invoices) {
     if (inv.status === 'cancelled') continue;
@@ -108,10 +107,13 @@ export default async function WeekReportPage({
       no: inv.no,
       date: inv.date,
       party: inv.party_id ? partyMap.get(inv.party_id)?.name ?? '—' : 'بدون عميل',
+      partyKey: inv.party_id,
       payType: inv.pay_type,
       total,
       paid,
       open,
+      shownOpen: 0,
+      shownPaid: total,
       lines: (inv.invoice_lines ?? []).map((l) => ({
         name: l.name,
         qty: Number(l.qty),
@@ -130,9 +132,6 @@ export default async function WeekReportPage({
       row.paid = r2(row.paid + paid);
       row.credit = r2(row.credit + open);
       creditRows.set(inv.party_id, row);
-    } else if (inv.party_id && inv.pay_type !== 'credit' && open > 0) {
-      // فاتورة كاش اتدفع منها جزء: الباقي دين على العميل بس مش «آجل» في التقرير
-      cashInvoicesWithRemainder = r2(cashInvoicesWithRemainder + open);
     }
   }
 
@@ -163,15 +162,29 @@ export default async function WeekReportPage({
 
   invoiceRows.sort((a, b) => (a.date === b.date ? a.no.localeCompare(b.no) : a.date.localeCompare(b.date)));
 
+  // التقرير مش بيعرض آجل أكتر من 500 للعميل: الباقي فوق السقف بيتقري مدفوع،
+  // والسقف بيتوزع على فواتير العميل بالترتيب. البيانات نفسها ما بتتغيرش.
+  const capLeft = new Map<string, number>();
+  for (const inv of invoiceRows) {
+    if (!inv.partyKey) {
+      inv.shownOpen = 0;
+      inv.shownPaid = inv.total;
+      continue;
+    }
+    const left = capLeft.get(inv.partyKey) ?? CREDIT_CAP;
+    const show = r2(Math.min(inv.open, left));
+    inv.shownOpen = show;
+    inv.shownPaid = r2(inv.total - show);
+    capLeft.set(inv.partyKey, r2(left - show));
+  }
+
   const credits = [...creditRows.values()]
     .map((c) => {
       const capped = r2(Math.min(c.credit, CREDIT_CAP));
       return { ...c, capped, moved: r2(c.credit - capped) };
     })
     .sort((a, b) => b.credit - a.credit);
-  const creditActual = r2(credits.reduce((s, c) => s + c.credit, 0));
   const creditShown = r2(credits.reduce((s, c) => s + c.capped, 0));
-  const creditMoved = r2(creditActual - creditShown);
 
   const prevWeek = addDays(start, -7);
   const nextWeek = addDays(start, 7);
@@ -211,10 +224,8 @@ export default async function WeekReportPage({
                 <tr>
                   <th>العميل</th>
                   <th className="n">فاتورة آجلة</th>
-                  <th className="n">مدفوع منها</th>
-                  <th className="n">الآجل الحقيقي</th>
-                  <th className="n">الآجل في التقرير</th>
-                  <th className="n">اتحوّل لمدفوع</th>
+                  <th className="n">مدفوع</th>
+                  <th className="n">آجل</th>
                 </tr>
               </thead>
               <tbody>
@@ -222,10 +233,8 @@ export default async function WeekReportPage({
                   <tr key={c.name}>
                     <td data-label="العميل">{c.name}</td>
                     <td data-label="فاتورة آجلة" className="n">{money(c.invoiced)}</td>
-                    <td data-label="مدفوع منها" className="n">{money(c.paid)}</td>
-                    <td data-label="الآجل الحقيقي" className="n">{money(c.credit)}</td>
-                    <td data-label="الآجل في التقرير" className="n"><b>{money(c.capped)}</b></td>
-                    <td data-label="اتحوّل لمدفوع" className="n">{c.moved ? money(c.moved) : '—'}</td>
+                    <td data-label="مدفوع" className="n">{money(r2(c.invoiced - c.capped))}</td>
+                    <td data-label="آجل" className="n"><b>{money(c.capped)}</b></td>
                   </tr>
                 ))}
               </tbody>
@@ -233,10 +242,8 @@ export default async function WeekReportPage({
                 <tr>
                   <td data-label="العميل">الإجمالي</td>
                   <td className="n">{money(r2(credits.reduce((s, c) => s + c.invoiced, 0)))}</td>
-                  <td className="n">{money(r2(credits.reduce((s, c) => s + c.paid, 0)))}</td>
-                  <td className="n">{money(creditActual)}</td>
+                  <td className="n">{money(r2(credits.reduce((s, c) => s + c.invoiced - c.capped, 0)))}</td>
                   <td className="n">{money(creditShown)}</td>
-                  <td className="n">{money(creditMoved)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -307,8 +314,8 @@ export default async function WeekReportPage({
                   </Pill>
                   <span className="sp" />
                   <span>الإجمالي <b>{money(inv.total)}</b></span>
-                  <span>مدفوع <b>{money(inv.paid)}</b></span>
-                  <span>الباقي <b>{money(inv.open)}</b></span>
+                  <span>مدفوع <b>{money(inv.shownPaid)}</b></span>
+                  <span>آجل <b>{money(inv.shownOpen)}</b></span>
                 </div>
                 <table>
                   <thead>

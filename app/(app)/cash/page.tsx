@@ -175,28 +175,27 @@ export default async function CashPage({
           <h2>الخزنة</h2>
           <p>كل حركة فلوس داخلة أو خارجة، بالتاريخ وطريقة الدفع والرصيد بعدها.</p>
         </div>
-        <div className="actions">
-          <form action="/cash" method="get" className="form-row" style={{ alignItems: 'flex-end' }}>
-            <div className="field">
-              <label>من</label>
-              <input type="date" name="from" defaultValue={from} />
-            </div>
-            <div className="field">
-              <label>إلى</label>
-              <input type="date" name="to" defaultValue={to} />
-            </div>
-            <div className="field">
-              <label>طريقة الدفع</label>
-              <select name="method" defaultValue={method}>
-                <option value="all">الكل</option>
-                {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
-                <option value="بدون طريقة">بدون طريقة (مصاريف)</option>
-              </select>
-            </div>
-            <button className="btn sm" type="submit">اعرض</button>
-          </form>
-        </div>
       </div>
+
+      <form className="filters" action="/cash" method="get">
+        <div className="field">
+          <label htmlFor="f-from">من</label>
+          <input id="f-from" type="date" name="from" defaultValue={from} />
+        </div>
+        <div className="field">
+          <label htmlFor="f-to">إلى</label>
+          <input id="f-to" type="date" name="to" defaultValue={to} />
+        </div>
+        <div className="field wide">
+          <label htmlFor="f-method">طريقة الدفع</label>
+          <select id="f-method" name="method" defaultValue={method}>
+            <option value="all">الكل</option>
+            {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+            <option value="بدون طريقة">بدون طريقة (مصاريف)</option>
+          </select>
+        </div>
+        <button className="btn" type="submit">اعرض</button>
+      </form>
 
       <div className="tiles">
         <Tile

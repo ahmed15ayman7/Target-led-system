@@ -198,6 +198,18 @@ input.cell:focus{border-color:var(--brand);outline:none}
 .field input,.field select,.field textarea{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;width:100%}
 .field input:focus,.field select:focus,.field textarea:focus,input.cell:focus,.lines select:focus,.lines input:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)}
 .form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+/* filter bar: one row of labelled controls, full width under the page head */
+.filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:16px}
+.filters .field{flex:0 0 auto;width:152px}
+.filters .field.wide{width:216px}
+.filters .field input,.filters .field select{background:var(--surface-2)}
+.filters .btn{height:38px}
+.filters .btn.ghost{height:auto}
+@media(max-width:700px){
+  .filters .field{flex:1 1 140px;width:auto}
+  .filters .field.wide{flex:1 1 100%;width:auto}
+  .filters .btn{flex:1 1 100%;justify-content:center;height:auto;padding:10px 14px}
+}
 .span{grid-column:1/-1}
 .hint{font-size:12.5px;color:var(--muted)}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px}

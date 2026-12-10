@@ -107,7 +107,7 @@ export default async function WeekReportPage({
       row.paid = r2(row.paid + paid);
       row.credit = r2(row.credit + open);
       creditRows.set(inv.party_id, row);
-    } else if (inv.pay_type !== 'credit' && open > 0) {
+    } else if (inv.party_id && inv.pay_type !== 'credit' && open > 0) {
       // فاتورة كاش اتدفع منها جزء: الباقي دين على العميل بس مش «آجل» في التقرير
       cashInvoicesWithRemainder = r2(cashInvoicesWithRemainder + open);
     }

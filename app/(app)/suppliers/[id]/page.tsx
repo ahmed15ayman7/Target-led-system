@@ -57,6 +57,9 @@ export default async function SupplierStatementPage({ params }: { params: Promis
     kind: 'invoice' | 'payment';
     label: string;
     ref: string;
+    /** true only for a document number (F-0002): an Arabic method name must not go
+     *  into the LTR code style, it clips at the front and reads backwards */
+    refCode: boolean;
     href?: string;
     debit: number; // what the invoice adds
     credit: number; // what the payment settles
@@ -108,6 +111,7 @@ export default async function SupplierStatementPage({ params }: { params: Promis
       kind: r.kind,
       label: r.label,
       ref: r.ref,
+      refCode: r.kind === 'invoice',
       href: 'href' in r ? r.href : undefined,
       debit,
       credit,
@@ -175,7 +179,7 @@ export default async function SupplierStatementPage({ params }: { params: Promis
                       {l.kind === 'invoice' ? l.label : <Pill tone="ok">دفعة</Pill>}
                       {l.note ? <div className="sub">{l.note}</div> : null}
                     </td>
-                    <td data-label="المرجع" className="code">{l.ref}</td>
+                    <td data-label="المرجع" className={l.refCode ? 'code' : undefined}>{l.ref}</td>
                     <td data-label="فاتورة" className="n">{l.debit ? money(l.debit) : '—'}</td>
                     <td data-label="دفعة" className="n">{l.credit ? money(l.credit) : '—'}</td>
                     <td data-label="الرصيد" className="n">{money(l.running)}</td>

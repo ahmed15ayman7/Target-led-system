@@ -203,7 +203,7 @@ input.cell:focus{border-color:var(--brand);outline:none}
 .filters .field{flex:0 0 auto;width:152px}
 .filters .field.wide{width:216px}
 .filters .field input,.filters .field select{background:var(--surface-2)}
-.filters .btn{height:38px}
+.filters .btn{height:38px;margin-inline-start:auto}
 .filters .btn.ghost{height:auto}
 @media(max-width:700px){
   .filters .field{flex:1 1 140px;width:auto}

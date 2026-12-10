@@ -321,7 +321,12 @@ textarea.paste{min-height:150px;width:100%;border:1px solid var(--line);border-r
   .main-in{max-width:none;padding:0}
   .doc{box-shadow:none;width:100%;border-radius:0}
   /* a report prints as paper: no shadows, no card splits, tighter rows */
-  .card,.tile,.note{box-shadow:none;break-inside:avoid}
+  .card,.tile,.note{box-shadow:none}
+  .tile,.note{break-inside:avoid}
+  /* a long section flows across pages; only its header and its blocks stay whole */
+  .card{break-inside:auto}
+  .card>header{break-after:avoid}
+  .card>header+*{break-before:avoid}
   .card{margin-bottom:10px}
   .tiles{grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
   .tile{padding:8px 10px}

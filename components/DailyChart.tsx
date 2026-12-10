@@ -64,7 +64,7 @@ export default function DailyChart({ days }: { days: DayPoint[] }) {
 
   const h = w > 0 && w < 560 ? 250 : 340;
   const padR = w < 560 ? 44 : 58;
-  const padL = 14;
+  const padL = 18;
   const padT = 18;
   const padB = 30;
 
@@ -163,7 +163,7 @@ export default function DailyChart({ days }: { days: DayPoint[] }) {
                 y={h - 10}
                 fill="rgba(255,255,255,.55)"
                 fontSize={w < 560 ? 9.5 : 10.5}
-                textAnchor="middle"
+                textAnchor={i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'}
               >
                 {dmy(day.date).slice(0, 5)}
               </text>

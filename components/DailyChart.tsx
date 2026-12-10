@@ -157,6 +157,7 @@ export default function DailyChart({ days }: { days: DayPoint[] }) {
                 x={w - padR + 8}
                 y={geom.y(t) + 3.5}
                 fill={GOLD}
+                direction="ltr"
                 fontSize={w < 560 ? 9.5 : 10.5}
                 opacity="0.85"
               >
@@ -173,6 +174,7 @@ export default function DailyChart({ days }: { days: DayPoint[] }) {
                 x={geom.x(i)}
                 y={h - 10}
                 fill="rgba(255,255,255,.55)"
+                direction="ltr"
                 fontSize={w < 560 ? 9.5 : 10.5}
                 textAnchor={i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'}
               >

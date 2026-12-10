@@ -228,7 +228,7 @@ export default async function CashPage({
                   <th>طريقة الدفع</th>
                   <th className="n">داخل</th>
                   <th className="n">خارج</th>
-                  <th className="n">الرصيد</th>
+                  <th className="n">الرصيد التراكمي</th>
                   <th />
                 </tr>
               </thead>
@@ -246,7 +246,7 @@ export default async function CashPage({
                     </td>
                     <td data-label="داخل" className="n">{r.inAmount ? money(r.inAmount) : '—'}</td>
                     <td data-label="خارج" className="n">{r.outAmount ? money(r.outAmount) : '—'}</td>
-                    <td data-label="الرصيد" className="n">{money(r.running)}</td>
+                    <td data-label="الرصيد التراكمي" className="n">{money(r.running)}</td>
                     <td>
                       {r.href ? (
                         <Link className="btn sm" href={r.href}>

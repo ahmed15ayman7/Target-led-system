@@ -156,9 +156,7 @@ export default async function WeekReportPage({
       <div className="page-head">
         <div>
           <h2>تقرير الأسبوع</h2>
-          <p>
-            من السبت {dmy(start)} لـالجمعة {dmy(end)} · {longDateAr(start)} — {longDateAr(end)}
-          </p>
+          <p>من السبت {dmy(start)} إلى الجمعة {dmy(end)} · {longDateAr(start)} — {longDateAr(end)}</p>
         </div>
         <div className="actions no-print">
           <Link className="btn sm" href={`/reports/week?week=${prevWeek}`}>الأسبوع اللي فات</Link>

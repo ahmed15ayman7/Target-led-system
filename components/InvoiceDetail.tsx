@@ -103,10 +103,6 @@ export default async function InvoiceDetail({ id }: { id: string }) {
       )
     : invoiceMessage(inv, lines, party, balance);
   const canEdit = auth.profile.role !== 'warehouse';
-  // what this sale cost and made, from the cost frozen on each line
-  const showProfit = !isPurchase && (auth.profile.role === 'owner' || auth.profile.role === 'accountant');
-  const lineCost = rawLines.reduce((s, l) => s + (l.cost != null ? Number(l.cost) * Number(l.qty) : 0), 0);
-  const costMissing = rawLines.some((l) => l.product_id && l.cost == null);
 
   return (
     <>
@@ -239,14 +235,6 @@ export default async function InvoiceDetail({ id }: { id: string }) {
             <b>{fmt(inv.discount)}</b>
             <span className="big">الصافي</span>
             <b className="big">{money(total)}</b>
-            {showProfit ? (
-              <>
-                <span>التكلفة (وقت البيع)</span>
-                <b>{costMissing ? 'فيه صنف من غير تكلفة' : fmt(lineCost)}</b>
-                <span>الربح</span>
-                <b>{costMissing ? '—' : money(r2(total - lineCost))}</b>
-              </>
-            ) : null}
             <span>{noPartySale ? 'مدفوع كاش' : 'المدفوع على الفاتورة'}</span>
             <b>{fmt(paidShown)}</b>
             <span>الباقي</span>

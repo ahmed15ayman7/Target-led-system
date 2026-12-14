@@ -60,7 +60,9 @@ export type OpenInvoice = {
   overdue: boolean;
 };
 
-/** rules §8, same FIFO as the open_invoices() SQL function. */
+/** rules §8, same logic as the open_invoices() SQL function: a payment settles
+ *  the invoice it is linked to, and only payments with no invoice (plus a credit
+ *  opening balance) are spread over the oldest open invoices first. */
 export function openInvoices(
   party: { id: string; opening_balance: number; credit_days: number },
   invoices: InvoiceRow[],
@@ -68,15 +70,16 @@ export function openInvoices(
   payments: Payment[],
   today: string,
 ): OpenInvoice[] {
-  let paid = payments
-    .filter((p) => p.party_id === party.id)
+  const mine = payments.filter((p) => p.party_id === party.id);
+  let unallocated = mine
+    .filter((p) => !p.invoice_id)
     .reduce((s, p) => s + Number(p.amount || 0), 0);
   let opening = Number(party.opening_balance || 0);
   if (opening < 0) {
-    paid += -opening;
+    unallocated += -opening;
     opening = 0;
   }
-  paid -= Math.min(paid, opening);
+  unallocated -= Math.min(unallocated, opening);
 
   const out: OpenInvoice[] = [];
   const rows = invoices
@@ -84,9 +87,15 @@ export function openInvoices(
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   for (const inv of rows) {
     const total = invoiceTotal(inv, linesByInvoice.get(inv.id) ?? []);
-    const cover = Math.min(paid, total);
-    paid -= cover;
-    const rest = r2(total - cover);
+    const paidLinked = mine
+      .filter((p) => p.invoice_id === inv.id)
+      .reduce((s, p) => s + Number(p.amount || 0), 0);
+    let rest = r2(total - paidLinked);
+    if (rest > 0.009) {
+      const cover = Math.min(unallocated, rest);
+      unallocated -= cover;
+      rest = r2(rest - cover);
+    }
     if (rest > 0.009) {
       const due = dueOf(inv, party);
       out.push({ invoice: inv, rest, due, overdue: due < today });

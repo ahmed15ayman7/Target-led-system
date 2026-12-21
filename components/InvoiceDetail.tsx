@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Facets from '@/components/Facets';
+import PaymentEditor from '@/components/PaymentEditor';
+import { Pill } from '@/components/ui';
 import { requireAuth } from '@/lib/auth';
 import { dmy, fmt, fmt0, localPhone, money, r2, todayCairo } from '@/lib/format';
 import { loadCompany, loadPackaging, loadParties, loadPartyPaymentMethods, loadProducts, loadStock, loadVans } from '@/lib/data';
@@ -25,6 +27,31 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: 'ملغاة',
 };
 
+/** one row of payment_edits (0023) */
+type PaymentEditRow = {
+  payment_id: string | null;
+  action: 'create' | 'update' | 'delete';
+  before: { amount?: number | null } | null;
+  after: { amount?: number | null } | null;
+  reason: string | null;
+  changed_at: string;
+  changed_by: string | null;
+};
+
+const ACTION_WORD: Record<string, string> = {
+  update: 'اتعدّلت',
+  delete: 'اتحذفت',
+  create: 'اتسجلت',
+};
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** a timestamp shown in Cairo time as dd/mm hh:mm */
+function when(iso: string): string {
+  const d = new Date(new Date(iso).toLocaleString('en-US', { timeZone: 'Africa/Cairo' }));
+  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
 export default async function InvoiceDetail({ id }: { id: string }) {
   const auth = await requireAuth();
   const db = auth.db;
@@ -41,7 +68,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
       db.from('parties').select('*').eq('id', inv.party_id).maybeSingle(),
       inv.van_id ? db.from('vans').select('*').eq('id', inv.van_id).maybeSingle() : Promise.resolve({ data: null }),
       loadCompany(db),
-      db.from('payments').select('id,date,amount,method,reference,note').eq('invoice_id', inv.id).order('date'),
+      db.from('payments').select('id,party_id,date,amount,method,reference,note,van_id,invoice_id').eq('invoice_id', inv.id).order('date'),
       db.from('v_party_balance').select('balance').eq('party_id', inv.party_id).maybeSingle(),
       loadOpenAll(db),
       loadProducts(db, auth.profile.role),
@@ -72,6 +99,33 @@ export default async function InvoiceDetail({ id }: { id: string }) {
   const van = (vanRow.data ?? undefined) as { name: string; driver_name: string | null } | undefined;
   const payments = (paidRows.data ?? []) as Payment[];
   const hasPaymentRef = payments.some((p) => Boolean(p.reference));
+
+  // who changed what on these payments, so an edit like 4,828 -> 4,649 is readable
+  // from the invoice itself and not only from a note on the row (0023)
+  const { data: editRows } = await db
+    .from('payment_edits')
+    .select('payment_id,action,before,after,reason,changed_at,changed_by')
+    .eq('invoice_id', inv.id)
+    .order('changed_at', { ascending: false });
+  const edits = (editRows ?? []) as PaymentEditRow[];
+  const editorIds = [...new Set(edits.map((r) => r.changed_by).filter(Boolean))] as string[];
+  const { data: editorRows } = editorIds.length
+    ? await db.from('profiles').select('id,full_name').in('id', editorIds)
+    : { data: [] as { id: string; full_name: string | null }[] };
+  const editorName = new Map(
+    ((editorRows ?? []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name]),
+  );
+  const lastEdit = new Map<string, string>();
+  for (const r of edits) {
+    if (!r.payment_id || lastEdit.has(r.payment_id) || r.action === 'create') continue;
+    const who = r.changed_by ? editorName.get(r.changed_by) ?? 'مستخدم' : 'مستخدم';
+    const from = Number(r.before?.amount ?? 0);
+    const to = Number(r.after?.amount ?? 0);
+    const moved = r.action === 'update' && from !== to ? ` من ${fmt0(from)} إلى ${fmt0(to)}` : '';
+    lastEdit.set(r.payment_id, `${ACTION_WORD[r.action] ?? r.action}${moved} · ${who} · ${when(r.changed_at)}`);
+  }
+  // the office edits a recorded payment; a driver never edits anyone else's money
+  const canEditPayment = auth.profile.role === 'owner' || auth.profile.role === 'accountant';
   const paid = payments.reduce((s, p) => s + Number(p.amount), 0);
   const balance = Number(balanceRow.data?.balance ?? 0);
   const total = invoiceTotal(inv, lines);
@@ -243,7 +297,7 @@ export default async function InvoiceDetail({ id }: { id: string }) {
             <b>{money(balance)}</b>
           </div>
 
-          {isPurchase ? (
+          {payments.length || isPurchase ? (
             <div style={{ marginTop: 14, border: '1px solid #dfe5ee', borderRadius: 8, padding: '8px 10px' }}>
               <div className="sub" style={{ marginBottom: 6 }}>الدفعات على الفاتورة</div>
               {payments.length ? (
@@ -254,7 +308,9 @@ export default async function InvoiceDetail({ id }: { id: string }) {
                         <th>التاريخ</th>
                         <th>الطريقة</th>
                         {hasPaymentRef ? <th>المرجع</th> : null}
+                        <th>ملاحظة</th>
                         <th className="n">المبلغ</th>
+                        <th className="no-print" />
                       </tr>
                     </thead>
                     <tbody>
@@ -263,7 +319,21 @@ export default async function InvoiceDetail({ id }: { id: string }) {
                           <td>{dmy(p.date)}</td>
                           <td>{p.method}</td>
                           {hasPaymentRef ? <td>{p.reference || '—'}</td> : null}
+                          <td>
+                            {p.note || '—'}
+                            {lastEdit.get(p.id) ? <div className="sub">{lastEdit.get(p.id)}</div> : null}
+                          </td>
                           <td className="n">{fmt(p.amount)}</td>
+                          <td className="no-print">
+                            {canEditPayment ? (
+                              <PaymentEditor
+                                payment={p}
+                                invoiceTotal={total}
+                                otherPaid={r2(paid - Number(p.amount))}
+                                lastEdit={lastEdit.get(p.id) ?? null}
+                              />
+                            ) : null}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -272,6 +342,31 @@ export default async function InvoiceDetail({ id }: { id: string }) {
               ) : (
                 <div className="sub">مفيش دفعات مسجلة على الفاتورة.</div>
               )}
+              <div className="sub" style={{ marginTop: 6 }}>
+                المدفوع: {money(paid)} · الباقي: {money(rest)}
+              </div>
+              {edits.length ? (
+                <details className="no-print" style={{ marginTop: 8 }}>
+                  <summary className="sub">سجل تعديلات الدفعات ({edits.length})</summary>
+                  <div className="list">
+                    {edits.map((r, idx) => (
+                      <div className="row" key={`${r.payment_id ?? 'x'}-${r.changed_at}-${idx}`}>
+                        <div className="grow">
+                          {ACTION_WORD[r.action] ?? r.action}
+                          {r.action === 'update'
+                            ? ` · من ${fmt(r.before?.amount ?? 0)} إلى ${fmt(r.after?.amount ?? 0)}`
+                            : ''}
+                          {r.action === 'delete' ? ` · كانت ${fmt(r.before?.amount ?? 0)}` : ''}
+                          {r.reason ? ` · ${r.reason}` : ''}
+                        </div>
+                        <Pill tone="mute">
+                          {`${r.changed_by ? editorName.get(r.changed_by) ?? 'مستخدم' : 'مستخدم'} · ${when(r.changed_at)}`}
+                        </Pill>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
             </div>
           ) : null}
 

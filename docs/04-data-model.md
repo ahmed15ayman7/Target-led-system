@@ -15,7 +15,8 @@
 | `parties` | العملاء + المصنع + موردين التغليف | `type`, `shop`, `phone`, `phone2`, `area`, `address`, `landmark`, `map_url`, `credit_allowed`, `credit_limit`, `credit_days`, `opening_balance` |
 | `invoices` | فواتير بيع / مصنع / تغليف | `type`, `no`, `date`, `party_id`, `van_id` (null = المخزن), `pay_type`, `due_date`, `discount`, `status`, `driver`, `order_id` |
 | `invoice_lines` | سطور الفواتير | `product_id` **أو** `packaging_id`, `cartons`, `qty`, `price`, `total` |
-| `payments` | تحصيل من عملاء + دفع لموردين | `party_id`, `amount`, `method`, `van_id`, `invoice_id` |
+| `payments` | تحصيل من عملاء + دفع لموردين | `party_id`, `amount`, `method`, `van_id`, `invoice_id`, `reference`, `updated_at`, `updated_by` |
+| `payment_edits` | سجل تعديلات الدفعات (create/update/delete + before/after) | `payment_id` (بيبقى null بعد الحذف), `invoice_id`, `party_id`, `action`, `before`, `after`, `reason`, `changed_by`, `changed_at` |
 | `transfers` + `transfer_lines` | تحميل العربية / مرتجع | `from_van_id`, `to_van_id` (null = المخزن) |
 | `adjustments` | تسويات الجرد | `kind` (product/pack), `van_id`, `delta`, `note` |
 | `expenses` | المصاريف | `category`, `amount`, `van_id` |

@@ -28,7 +28,7 @@ function done(paths: string[], id?: string): ActionResult {
  *  supabase/migrations/0003_write_functions.sql. */
 const JSONB_FNS = new Set([
   'save_sale_invoice', 'save_purchase_invoice', 'save_transfer', 'save_van_day', 'save_quote',
-  'set_product_price', 'receive_invoice_lines', 'save_expense',
+  'set_product_price', 'receive_invoice_lines', 'save_expense', 'save_payment',
 ]);
 
 async function rpc(fn: string, payload: Record<string, unknown>) {
@@ -105,7 +105,11 @@ export async function savePurchase(payload: Record<string, unknown>): Promise<Ac
 }
 
 // --------------------------------------------------------------- payments
+/** New or edited payment. Goes through save_payment so the change lands with its
+ *  audit row (who changed what, before and after) in the same transaction (0023).
+ *  An edit keeps the payment's id: nothing is deleted and re-created. */
 export async function savePayment(payload: {
+  id?: string;
   party_id: string;
   date: string;
   amount: number;
@@ -114,20 +118,10 @@ export async function savePayment(payload: {
   invoice_id?: string | null;
   note?: string | null;
   reference?: string | null;
+  reason?: string | null;
 }): Promise<ActionResult> {
   try {
-    const auth = await requireAuth();
-    const { error } = await auth.db.from('payments').insert({
-      party_id: payload.party_id,
-      date: payload.date,
-      amount: payload.amount,
-      method: payload.method,
-      van_id: payload.van_id ?? null,
-      invoice_id: payload.invoice_id ?? null,
-      note: payload.note ?? null,
-      reference: payload.reference ?? null,
-    });
-    if (error) throw new Error(error.message);
+    const id = await rpc('save_payment', { ...payload });
     return done([
       '/customers',
       `/customers/${payload.party_id}`,
@@ -144,12 +138,14 @@ export async function savePayment(payload: {
   }
 }
 
-export async function deletePayment(id: string): Promise<ActionResult> {
+/** Deleting a payment keeps its full row in payment_edits, so a removed collection
+ *  is still explainable afterwards (0023). */
+export async function deletePayment(id: string, reason?: string | null): Promise<ActionResult> {
   try {
     const auth = await requireAuth();
-    const { error } = await auth.db.from('payments').delete().eq('id', id);
+    const { error } = await auth.db.rpc('delete_payment', { p_payment: id, p_reason: reason ?? null });
     if (error) throw new Error(error.message);
-    return done(['/customers', '/credit', '/home', '/day', '/suppliers']);
+    return done(['/customers', '/credit', '/home', '/day', '/suppliers', '/sales', '/purchases']);
   } catch (e) {
     return fail(e);
   }

@@ -24,6 +24,9 @@
 | `van_days` | تقفيل يوم العربية | PK (`van_id`,`date`), `odo_start`, `odo_end`, `cash_handed` |
 | `store_orders` | طلبات المتجر | `id` = كود الطلب، `lines` jsonb، `status`، `invoice_id` |
 | `quotes` | بيانات الأسعار | `no`, `customer` jsonb, `lines` jsonb, `with_qty`, `discount`, `total` |
+| `cash_openings` | رصيد الخزنة الافتتاحي (صف واحد) | `date`, `amount`, `note`, `updated_at`, `updated_by` |
+| `cash_opening_edits` | سجل تعديلات الرصيد الافتتاحي (before/after) | `opening_id`, `action`, `before`, `after`, `reason`, `changed_by`, `changed_at` |
+| `cash_moves` | فلوس المالك: رأس مال داخل / سحب شخصي خارج | `date`, `kind` (capital_in/withdrawal), `amount`, `note`, `cancelled_at` |
 | `settings` | إعدادات (بيانات الشركة) | `key='company'` → `{phone,address,terms}` |
 
 ## الأرقام المحسوبة (Views)

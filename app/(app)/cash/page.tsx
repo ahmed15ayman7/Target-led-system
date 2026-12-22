@@ -3,6 +3,9 @@ import { requireRole } from '@/lib/auth';
 import { dmy, money, r2, todayCairo } from '@/lib/format';
 import { loadParties } from '@/lib/data';
 import { Card, Empty, Pill, Tile } from '@/components/ui';
+import { cancelCashMove } from '@/app/actions';
+import CashOpeningEditor from '@/components/CashOpeningEditor';
+import CashMoveForm from '@/components/CashMoveForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +18,7 @@ type Row = {
   ref: string;
   href?: string;
   method: string | null;
-  kind: 'collect' | 'cashsale' | 'supplier' | 'expense';
+  kind: 'collect' | 'cashsale' | 'supplier' | 'expense' | 'opening' | 'move';
   inAmount: number;
   outAmount: number;
   note: string | null;
@@ -45,12 +48,56 @@ export default async function CashPage({
   const db = auth.db;
   const sp = await searchParams;
   const today = todayCairo();
-  const from = sp.from && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : today.slice(0, 7) + '-01';
+  const fromParam = sp.from && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : null;
   const to = sp.to && /^\d{4}-\d{2}-\d{2}$/.test(sp.to) ? sp.to : today;
   const method = sp.method && sp.method !== 'all' ? sp.method : 'all';
 
   const parties = await loadParties(db);
   const partyById = new Map(parties.map((p) => [p.id, p]));
+
+  // رصيد الخزنة الافتتاحي وفلوس المالك (0024): من غيرهم الشاشة بتعرض حركة بس
+  const [{ data: openData }, { data: moveData }] = await Promise.all([
+    db.from('cash_openings').select('id,date,amount,note,updated_at').limit(1),
+    db.from('cash_moves').select('id,date,kind,amount,note,cancelled_at').order('date', { ascending: false }),
+  ]);
+  const openRow = ((openData ?? []) as { id: string; date: string; amount: number; note: string | null }[])[0] ?? null;
+  const opening = openRow
+    ? { id: openRow.id, date: openRow.date, amount: Number(openRow.amount), note: openRow.note }
+    : null;
+  const moves = ((moveData ?? []) as {
+    id: string; date: string; kind: 'capital_in' | 'withdrawal'; amount: number; note: string | null; cancelled_at: string | null;
+  }[]).filter((m) => !m.cancelled_at);
+  // the count starts at the opening date: movements before it are already inside the
+  // opening figure and counting them again would double the drawer
+  const from = fromParam ?? opening?.date ?? today.slice(0, 7) + '-01';
+
+  const { data: openEditData } = opening
+    ? await db
+        .from('cash_opening_edits')
+        .select('action,before,after,reason,changed_at,changed_by')
+        .order('changed_at', { ascending: false })
+        .limit(20)
+    : { data: [] as { action: string; before: { amount?: number | null } | null; after: { amount?: number | null } | null; reason: string | null; changed_at: string; changed_by: string | null }[] };
+  const openEdits = (openEditData ?? []) as {
+    action: string; before: { amount?: number | null } | null; after: { amount?: number | null } | null;
+    reason: string | null; changed_at: string; changed_by: string | null;
+  }[];
+  const openEditorIds = [...new Set(openEdits.map((r) => r.changed_by).filter(Boolean))] as string[];
+  const { data: openPeople } = openEditorIds.length
+    ? await db.from('profiles').select('id,full_name').in('id', openEditorIds)
+    : { data: [] as { id: string; full_name: string | null }[] };
+  const openName = new Map(((openPeople ?? []) as { id: string; full_name: string | null }[]).map((x) => [x.id, x.full_name]));
+  const openLast = (() => {
+    const last = openEdits.find((r) => r.action !== 'create');
+    if (!last) return null;
+    const who = last.changed_by ? openName.get(last.changed_by) ?? 'مستخدم' : 'مستخدم';
+    const fromA = Number(last.before?.amount ?? 0);
+    const toA = Number(last.after?.amount ?? 0);
+    const moved = fromA !== toA ? ` من ${money(fromA)} إلى ${money(toA)}` : '';
+    const stamp = new Date(new Date(last.changed_at).toLocaleString('en-US', { timeZone: 'Africa/Cairo' }));
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `اتعدّل${moved} · ${who} · ${pad(stamp.getDate())}/${pad(stamp.getMonth() + 1)} ${pad(stamp.getHours())}:${pad(stamp.getMinutes())}${last.reason ? ' · ' + last.reason : ''}`;
+  })();
 
   const [{ data: payData }, { data: cashSaleData }, { data: expData }] = await Promise.all([
     db
@@ -139,12 +186,42 @@ export default async function CashPage({
     });
   }
 
+  if (opening) {
+    rows.push({
+      key: 'open',
+      date: opening.date,
+      label: 'رصيد افتتاحي — اللي كان في الخزنة',
+      ref: 'افتتاحي',
+      method: null,
+      kind: 'opening',
+      inAmount: opening.amount,
+      outAmount: 0,
+      note: opening.note,
+    });
+  }
+  for (const m of moves) {
+    const capital = m.kind === 'capital_in';
+    rows.push({
+      key: 'm' + m.id,
+      date: m.date,
+      label: capital ? 'رأس مال دخل الخزنة' : 'سحب شخصي من الخزنة',
+      ref: 'حركة خزنة',
+      method: null,
+      kind: 'move',
+      inAmount: capital ? Number(m.amount) : 0,
+      outAmount: capital ? 0 : Number(m.amount),
+      note: m.note,
+    });
+  }
+
   rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.key < b.key ? -1 : 1));
 
   // running balance over the whole ledger, so a filtered row still shows the real
   // balance it left behind; the top figure is the balance at the end of the range
+  // قبل الرصيد الافتتاحي مفيش حساب: الحركات دي داخلة في الرقم الافتتاحي نفسه
+  const ledger = opening ? rows.filter((r) => r.date >= opening.date) : rows;
   let running = 0;
-  const withRunning = rows.map((r) => {
+  const withRunning = ledger.map((r) => {
     running = r2(running + r.inAmount - r.outAmount);
     return { ...r, running };
   });
@@ -167,6 +244,13 @@ export default async function CashPage({
   const shown = (method === 'all' ? inRange : inRange.filter((r) => (r.method ?? 'بدون طريقة') === method)).reverse();
   const totalIn = r2(inRange.reduce((s, r) => s + r.inAmount, 0));
   const totalOut = r2(inRange.reduce((s, r) => s + r.outAmount, 0));
+
+  async function cancelMove(formData: FormData) {
+    'use server';
+    const id = String(formData.get('id') ?? '');
+    if (!id) return;
+    await cancelCashMove(id);
+  }
 
   return (
     <>
@@ -199,6 +283,16 @@ export default async function CashPage({
 
       <div className="tiles">
         <Tile
+          label={opening ? 'اللي في الخزنة' : 'صافي حركة الخزنة'}
+          value={money(balanceAtEnd)}
+          tone="lead"
+          note={
+            opening
+              ? `رصيد افتتاحي ${money(opening.amount)} + داخل ${money(totalIn)} − خارج ${money(totalOut)}`
+              : `داخل ${money(totalIn)} · خارج ${money(totalOut)} — مفيش رصيد افتتاحي، فالرقم حركة مش اللي في الدرج`
+          }
+        />
+        <Tile
           label="صافي النقدية (زي الرئيسية)"
           value={money(appNetCash)}
           note="التحصيل − المصاريف"
@@ -206,9 +300,8 @@ export default async function CashPage({
         <Tile label="كاش فواتير بدون عميل" value={money(cashSaleIn)} note="مش داخل في رقم الرئيسية" />
         <Tile label="دفعات المصنع والموردين" value={money(supplierOut)} note="مش داخلة في رقم الرئيسية" />
         <Tile
-          label="صافي حركة الخزنة"
+          label="صافي حركة الفترة"
           value={money(r2(totalIn - totalOut))}
-          tone="lead"
           note={`داخل ${money(totalIn)} · خارج ${money(totalOut)}`}
         />
       </div>
@@ -270,8 +363,67 @@ export default async function CashPage({
         )}
       </Card>
 
+      <div className="grid g2">
+        <Card title="رصيد الخزنة الافتتاحي">
+          {auth.profile.role === 'owner' ? (
+            <div className="pad">
+              <CashOpeningEditor opening={opening} lastEdit={openLast} today={today} />
+            </div>
+          ) : (
+            <div className="pad sub">
+              {opening
+                ? `المسجل: ${money(opening.amount)} بتاريخ ${dmy(opening.date)}. التعديل من المالك بس.`
+                : 'مفيش رصيد افتتاحي متسجل. تسجيله من المالك بس.'}
+            </div>
+          )}
+        </Card>
+
+        <Card title="فلوس المالك (رأس مال / سحب)">
+          <div className="pad">
+            <CashMoveForm today={today} />
+            {moves.length ? (
+              <div className="list" style={{ marginTop: 10 }}>
+                {moves.map((m) => (
+                  <div className="row" key={m.id}>
+                    <div className="grow">
+                      {m.kind === 'capital_in' ? 'رأس مال دخل' : 'سحب شخصي'} · {dmy(m.date)}
+                      {m.note ? <div className="sub">{m.note}</div> : null}
+                    </div>
+                    <Pill tone={m.kind === 'capital_in' ? 'ok' : 'bad'}>{money(Number(m.amount))}</Pill>
+                    <form action={cancelMove}>
+                      <input type="hidden" name="id" value={m.id} />
+                      <button className="btn sm ghost" type="submit">إلغاء</button>
+                    </form>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="sub" style={{ marginTop: 10 }}>
+                مفيش حركات فلوس مالك مسجلة. الحركات دي بتتحرك في الخزنة ومش بتتحسب مصاريف ولا في الربح.
+              </div>
+            )}
+          </div>
+        </Card>
+      </div>
+
       <Card title="إزاي الرقم ده متكوّن">
         <div className="list">
+          <div className="row">
+            <div className="grow">
+              {opening
+                ? `رصيد افتتاحي في ${dmy(opening.date)} — بداية الحساب، والحركات اللي قبله مش بتتحسب`
+                : 'رصيد افتتاحي — مش متسجل'}
+            </div>
+            <Pill tone={opening ? 'ok' : 'mute'}>{opening ? money(opening.amount) : '—'}</Pill>
+          </div>
+          <div className="row">
+            <div className="grow">+ رأس مال دخل الخزنة</div>
+            <Pill tone="ok">{money(r2(moves.filter((m) => m.kind === 'capital_in').reduce((x, m) => x + Number(m.amount), 0)))}</Pill>
+          </div>
+          <div className="row">
+            <div className="grow">− سحب شخصي للمالك</div>
+            <Pill tone="bad">{money(r2(moves.filter((m) => m.kind === 'withdrawal').reduce((x, m) => x + Number(m.amount), 0)))}</Pill>
+          </div>
           <div className="row">
             <div className="grow">صافي النقدية زي الرئيسية واليومية = التحصيل {money(collected)} − المصاريف {money(expensesOut)}</div>
             <Pill tone="info">{money(appNetCash)}</Pill>
@@ -285,14 +437,14 @@ export default async function CashPage({
             <Pill tone="bad">{money(supplierOut)}</Pill>
           </div>
           <div className="row">
-            <div className="grow"><b>= صافي حركة الخزنة</b></div>
-            <Pill tone="acc">{money(r2(totalIn - totalOut))}</Pill>
+            <div className="grow"><b>= {opening ? 'اللي في الخزنة' : 'صافي حركة الخزنة'}</b></div>
+            <Pill tone="acc">{money(balanceAtEnd)}</Pill>
           </div>
           <div className="row">
             <div className="grow">
-              عمود «الرصيد» في الجدول تراكمي من أول حركة مسجلة، ومش رصيد الصندوق. النظام مفيهوش رصيد
-              افتتاحي للخزنة ولا تسجيل لفلوس المالك (رأس مال أو سحب)، ودفعات كتير خرجت من غير ما يكون
-              فيه مقابل مسجل داخل، فالرقم التراكمي بيطلع بالسالب ومش معناه إن الخزنة فاضية.
+              {opening
+                ? 'عمود «الرصيد» تراكمي من الرصيد الافتتاحي، فآخر رقم فيه هو اللي في الدرج على حسب المسجل. أي كاش اتصرف أو اتحصّل من غير ما يتسجل مش هيظهر هنا.'
+                : 'عمود «الرصيد» تراكمي من أول حركة مسجلة، ومش رصيد الصندوق، لأن مفيش رصيد افتتاحي متسجل ولا فلوس مالك. سجّل الرصيد الافتتاحي فوق والرقم هيبقى رصيد الخزنة.'}
             </div>
           </div>
           <div className="row">

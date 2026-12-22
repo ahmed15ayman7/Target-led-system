@@ -29,6 +29,7 @@ function done(paths: string[], id?: string): ActionResult {
 const JSONB_FNS = new Set([
   'save_sale_invoice', 'save_purchase_invoice', 'save_transfer', 'save_van_day', 'save_quote',
   'set_product_price', 'receive_invoice_lines', 'save_expense', 'save_payment',
+  'save_cash_opening', 'save_cash_move',
 ]);
 
 async function rpc(fn: string, payload: Record<string, unknown>) {
@@ -99,6 +100,50 @@ export async function savePurchase(payload: Record<string, unknown>): Promise<Ac
   try {
     const id = await rpc('save_purchase_invoice', payload);
     return done(['/suppliers', '/purchases', '/stock', '/home', '/day', '/products'], id ?? undefined);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** رصيد الخزنة الافتتاحي: تاريخ البداية والمبلغ اللي كان في الدرج. المالك بس،
+ *  وكل تعديل بيتسجل بسطر تدقيق (0024). */
+export async function saveCashOpening(payload: {
+  id?: string;
+  date: string;
+  amount: number;
+  note?: string | null;
+  reason?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const id = await rpc('save_cash_opening', { ...payload });
+    return done(['/cash', '/home', '/day'], id ?? undefined);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** فلوس المالك: رأس مال دخل الخزنة أو سحب شخصي خرج منها. مش مصروف ومش بتحسب في الربح. */
+export async function saveCashMove(payload: {
+  id?: string;
+  date: string;
+  kind: 'capital_in' | 'withdrawal';
+  amount: number;
+  note?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const id = await rpc('save_cash_move', { ...payload });
+    return done(['/cash', '/home', '/day'], id ?? undefined);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function cancelCashMove(id: string): Promise<ActionResult> {
+  try {
+    const auth = await requireAuth();
+    const { error } = await auth.db.rpc('cancel_cash_move', { p_move: id });
+    if (error) throw new Error(error.message);
+    return done(['/cash', '/home', '/day']);
   } catch (e) {
     return fail(e);
   }

@@ -227,9 +227,29 @@ export default async function CashPage({
     running = r2(running + r.inAmount - r.outAmount);
     return { ...r, running };
   });
-  const balanceAtEnd = r2(
-    withRunning.filter((r) => r.date <= to).reduce((s, r) => s + r.inAmount - r.outAmount, 0),
-  );
+  // Two different questions, two different figures:
+  //   الكاش في الدرج — physical cash only, because that is what a count of the drawer
+  //   matches. A movement is cash when its method is كاش, or when it carries no method
+  //   at all: expenses (they never record one), owner capital/withdrawal, and the
+  //   opening balance itself, which is a cash count by definition.
+  //   إجمالي الحركة بكل الطرق — everything, InstaPay, Vodafone cash, transfers and
+  //   cheques included. The opening balance is left out of it: it is cash, not a
+  //   movement through a payment method.
+  const CASH_METHOD = 'كاش';
+  const isCashRow = (r: Row) => r.kind === 'opening' || r.method === null || r.method === CASH_METHOD;
+  const upto = withRunning.filter((r) => r.date <= to);
+  const movementsUpto = upto.filter((r) => r.kind !== 'opening');
+  const cashInUpto = r2(upto.filter((r) => r.kind !== 'opening' && isCashRow(r)).reduce((s, r) => s + r.inAmount, 0));
+  const cashOutUpto = r2(upto.filter((r) => r.kind !== 'opening' && isCashRow(r)).reduce((s, r) => s + r.outAmount, 0));
+  const drawer = r2((opening?.amount ?? 0) + cashInUpto - cashOutUpto);
+  const allMethods = r2(movementsUpto.reduce((s, r) => s + r.inAmount - r.outAmount, 0));
+  const balanceAtEnd = allMethods;
+  // what the drawer figure leaves out, per method, so the screen names it
+  const otherMethods = ['إنستاباي', 'فودافون كاش', 'تحويل بنكي', 'شيك'].map((m) => ({
+    method: m,
+    inAmount: r2(movementsUpto.filter((r) => r.method === m).reduce((s, r) => s + r.inAmount, 0)),
+    outAmount: r2(movementsUpto.filter((r) => r.method === m).reduce((s, r) => s + r.outAmount, 0)),
+  })).filter((x) => x.inAmount || x.outAmount);
   const balanceBefore = r2(balanceAtEnd - withRunning
     .filter((r) => r.date >= from && r.date <= to)
     .reduce((s, r) => s + r.inAmount - r.outAmount, 0));
@@ -285,14 +305,19 @@ export default async function CashPage({
 
       <div className="tiles">
         <Tile
-          label={opening ? 'اللي في الخزنة' : 'صافي حركة الخزنة'}
-          value={money(balanceAtEnd)}
+          label="الكاش في الدرج"
+          value={money(drawer)}
           tone="lead"
           note={
             opening
-              ? `رصيد افتتاحي ${money(opening.amount)} + داخل ${money(totalIn)} − خارج ${money(totalOut)}`
-              : `داخل ${money(totalIn)} · خارج ${money(totalOut)} — مفيش رصيد افتتاحي، فالرقم حركة مش اللي في الدرج`
+              ? `رصيد افتتاحي ${money(opening.amount)} + كاش داخل ${money(cashInUpto)} − كاش خارج ${money(cashOutUpto)}`
+              : `كاش داخل ${money(cashInUpto)} − كاش خارج ${money(cashOutUpto)} — مفيش رصيد افتتاحي متسجل، فالرقم حركة كاش مش عدّ الدرج`
           }
+        />
+        <Tile
+          label="إجمالي الحركة بكل الطرق"
+          value={money(allMethods)}
+          note="شامل إنستاباي وفودافون كاش والتحويلات والشيكات — من غير الرصيد الافتتاحي"
         />
         <Tile
           label="صافي النقدية (زي الرئيسية)"
@@ -322,7 +347,7 @@ export default async function CashPage({
                   <th>طريقة الدفع</th>
                   <th className="n">داخل</th>
                   <th className="n">خارج</th>
-                  <th className="n">الرصيد التراكمي</th>
+                  <th className="n">الرصيد التراكمي (كل الطرق)</th>
                   <th />
                 </tr>
               </thead>
@@ -412,11 +437,43 @@ export default async function CashPage({
         <div className="list">
           <div className="row">
             <div className="grow">
+              <b>الكاش في الدرج</b> = رصيد افتتاحي
+              {opening ? ` في ${dmy(opening.date)}` : ' (مش متسجل)'} + كاش داخل − كاش خارج
+            </div>
+            <Pill tone="acc">{money(drawer)}</Pill>
+          </div>
+          <div className="row">
+            <div className="grow">
               {opening
-                ? `رصيد افتتاحي في ${dmy(opening.date)} — بداية الحساب، والحركات اللي قبله مش بتتحسب`
+                ? `رصيد افتتاحي — بداية الحساب، والحركات اللي قبله مش بتتحسب`
                 : 'رصيد افتتاحي — مش متسجل'}
             </div>
             <Pill tone={opening ? 'ok' : 'mute'}>{opening ? money(opening.amount) : '—'}</Pill>
+          </div>
+          <div className="row">
+            <div className="grow">+ كاش داخل (تحصيلات كاش + كاش فواتير بدون عميل + رأس مال داخل)</div>
+            <Pill tone="ok">{money(cashInUpto)}</Pill>
+          </div>
+          <div className="row">
+            <div className="grow">− كاش خارج (مدفوعات كاش للمصنع والموردين + المصاريف + السحب الشخصي)</div>
+            <Pill tone="bad">{money(cashOutUpto)}</Pill>
+          </div>
+          {otherMethods.length ? (
+            <div className="row">
+              <div className="grow">
+                طرق مش داخلة في رقم الدرج:{' '}
+                {otherMethods
+                  .map((x) => `${x.method} ${money(r2(x.inAmount - x.outAmount))}`)
+                  .join(' · ')}
+              </div>
+              <Pill tone="mute">بره الكاش</Pill>
+            </div>
+          ) : null}
+          <div className="row">
+            <div className="grow">
+              <b>إجمالي الحركة بكل الطرق</b> — كل الطرق مع بعض، ومن غير الرصيد الافتتاحي لأنه كاش مش حركة بطريقة دفع
+            </div>
+            <Pill tone="info">{money(allMethods)}</Pill>
           </div>
           <div className="row">
             <div className="grow">+ رأس مال دخل الخزنة</div>
@@ -439,18 +496,21 @@ export default async function CashPage({
             <Pill tone="bad">{money(supplierOut)}</Pill>
           </div>
           <div className="row">
-            <div className="grow"><b>= {opening ? 'اللي في الخزنة' : 'صافي حركة الخزنة'}</b></div>
-            <Pill tone="acc">{money(balanceAtEnd)}</Pill>
+            <div className="grow"><b>= إجمالي الحركة بكل الطرق</b></div>
+            <Pill tone="info">{money(allMethods)}</Pill>
           </div>
           <div className="row">
             <div className="grow">
-              {opening
-                ? 'عمود «الرصيد» تراكمي من الرصيد الافتتاحي، فآخر رقم فيه هو اللي في الدرج على حسب المسجل. أي كاش اتصرف أو اتحصّل من غير ما يتسجل مش هيظهر هنا.'
-                : 'عمود «الرصيد» تراكمي من أول حركة مسجلة، ومش رصيد الصندوق، لأن مفيش رصيد افتتاحي متسجل ولا فلوس مالك. سجّل الرصيد الافتتاحي فوق والرقم هيبقى رصيد الخزنة.'}
+              عمود «الرصيد التراكمي» بيجمع كل الطرق مع بعض (فيه إنستاباي وفودافون والشيكات)، فآخر رقم فيه هو إجمالي الحركة
+              بكل الطرق مش عدّ الدرج. اللي بيتطابق مع الدرج هو مؤشر «الكاش في الدرج» فوق. وأي كاش اتصرف أو اتحصّل من غير ما
+              يتسجل مش هيظهر في الاتنين.
             </div>
           </div>
           <div className="row">
-            <div className="grow">المصاريف مش بتسجل طريقة دفع في النظام، فبتظهر «بدون طريقة» وبتتحسب كاش.</div>
+            <div className="grow">
+              المصاريف مش بتسجل طريقة دفع في النظام، فبتظهر «بدون طريقة» وبتتحسب <b>كاش</b> في رقم الدرج.
+              فلوس المالك (رأس مال / سحب) بتتحسب كاش برضه.
+            </div>
           </div>
         </div>
       </Card>

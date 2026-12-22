@@ -60,6 +60,11 @@ export default function CashOpeningEditor(props: CashOpeningEditorProps) {
         </div>
       )}
 
+      <div className="note warn" style={{ marginBottom: 8 }}>
+        عدّيت الدرج آخر يوم؟ سجّل الرصيد بتاريخ <b>اليوم اللي بعده</b>. الشاشة بتجمع كل حركة تاريخها من تاريخ
+        الرصيد وطالع، فلو سجلت الرصيد بتاريخ نفس اليوم اللي عدّيت فيه، حركات اليوم ده هتتضاف فوق الرصيد ويتضاعف.
+      </div>
+
       {errors.form ? <div className="note bad">{errors.form}</div> : null}
 
       <div className="form-row">

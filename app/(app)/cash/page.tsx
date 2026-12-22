@@ -188,7 +188,9 @@ export default async function CashPage({
 
   if (opening) {
     rows.push({
-      key: 'open',
+      // '0' so the opening row sorts before that day's movements and the running
+      // balance reads in the order the money actually happened
+      key: '0open',
       date: opening.date,
       label: 'رصيد افتتاحي — اللي كان في الخزنة',
       ref: 'افتتاحي',

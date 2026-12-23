@@ -39,6 +39,10 @@ export default function InvoiceEditor(props: EditorProps) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // a sale line at zero price (a new product whose selling price is not set yet) is
+  // allowed, but only after he confirms it. The signature makes the confirmation
+  // expire the moment the lines or the prices change.
+  const [zeroConfirmed, setZeroConfirmed] = useState<string | null>(null);
 
   const initial = props.initial;
   const purchase = Boolean(props.purchase);
@@ -128,6 +132,10 @@ export default function InvoiceEditor(props: EditorProps) {
   const subtotal = r2(rows.reduce((s, r) => s + r.total, 0));
   const total = r2(subtotal - num(discount));
   const paidNow = num(paid);
+
+  const zeroLines = rows.filter((r) => r.product && r.qty > 0 && !(r.price > 0));
+  const zeroSig = zeroLines.map((r) => `${r.product!.id}:${r.qty}:${r.price}`).join('|');
+  const zeroNeedsConfirm = !purchase && zeroSig !== '' && zeroConfirmed !== zeroSig;
 
   const stockOf = (productId: string) => props.stock[`${loc}:${productId}`] ?? 0;
   const overStock = rows.filter((r) => r.product && r.qty > stockOf(r.product.id));
@@ -222,6 +230,13 @@ export default function InvoiceEditor(props: EditorProps) {
     // a sale needs no customer: it is recorded as cash and still moves stock
     if (creditBlocked) return setError('العميل مش مسموح له بالآجل.');
     if (!rows.some((r) => r.product && r.qty > 0)) return setError('ضيف صنف بكمية.');
+    // a line at zero price must be confirmed once, never saved silently
+    if (zeroNeedsConfirm) {
+      setZeroConfirmed(zeroSig);
+      return setError(
+        `السطور دي بسعر صفر: ${zeroLines.map((r) => r.product!.name).join('، ')}. لو البيع مجاني فعلًا دوس «حفظ» تاني للتأكيد، ولو لأ اكتب السعر.`,
+      );
+    }
     const payload = {
       id: initial?.id ?? null,
       date,
@@ -233,6 +248,7 @@ export default function InvoiceEditor(props: EditorProps) {
       driver: driver || null,
       note: note || null,
       order_id: props.orderId ?? initial?.order_id ?? null,
+      confirm_zero_price: zeroSig !== '' ? true : undefined,
       // An empty box on a cash sale means the whole invoice was paid, which is what
       // the sum box already shows; anything else would record a cash sale as unpaid.
       paid: partyId

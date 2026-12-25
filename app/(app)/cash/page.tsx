@@ -60,6 +60,13 @@ export default async function CashPage({
     db.from('cash_openings').select('id,date,amount,note,updated_at').limit(1),
     db.from('cash_moves').select('id,date,kind,amount,note,cancelled_at').order('date', { ascending: false }),
   ]);
+  // بداية الخزنة: كل حركة قبل التاريخ ده مش داخلة في الخزنة ولا في التقارير،
+  // لأن النظام بدأ بعديها. الفلوس القديمة بتفضل على حسابات الموردين زي ما هي.
+  const { data: startData } = await db.from('settings').select('value').eq('key', 'treasury_start').maybeSingle();
+  const treasuryStart =
+    ((startData?.value as { date?: string } | null)?.date && /^\d{4}-\d{2}-\d{2}$/.test((startData?.value as { date?: string }).date as string))
+      ? ((startData?.value as { date: string }).date)
+      : null;
   const openRow = ((openData ?? []) as { id: string; date: string; amount: number; note: string | null }[])[0] ?? null;
   const opening = openRow
     ? { id: openRow.id, date: openRow.date, amount: Number(openRow.amount), note: openRow.note }
@@ -69,7 +76,9 @@ export default async function CashPage({
   }[]).filter((m) => !m.cancelled_at);
   // the count starts at the opening date: movements before it are already inside the
   // opening figure and counting them again would double the drawer
-  const from = fromParam ?? opening?.date ?? today.slice(0, 7) + '-01';
+  const fromRaw = fromParam ?? treasuryStart ?? opening?.date ?? today.slice(0, 7) + '-01';
+  // الفترة المعروضة ما تبدأش قبل بداية الخزنة
+  const from = treasuryStart && fromRaw < treasuryStart ? treasuryStart : fromRaw;
 
   const { data: openEditData } = opening
     ? await db
@@ -216,6 +225,12 @@ export default async function CashPage({
     });
   }
 
+  // قبل بداية الخزنة مفيش حساب: الحركات دي بتتشال من الشاشة ومن أي رقم كاش
+  if (treasuryStart) {
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+      if (rows[i].date < treasuryStart) rows.splice(i, 1);
+    }
+  }
   rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.key < b.key ? -1 : 1));
 
   // running balance over the whole ledger, so a filtered row still shows the real
@@ -311,7 +326,7 @@ export default async function CashPage({
           note={
             opening
               ? `رصيد افتتاحي ${money(opening.amount)} + كاش داخل ${money(cashInUpto)} − كاش خارج ${money(cashOutUpto)}`
-              : `كاش داخل ${money(cashInUpto)} − كاش خارج ${money(cashOutUpto)} — مفيش رصيد افتتاحي متسجل، فالرقم حركة كاش مش عدّ الدرج`
+              : `كاش داخل ${money(cashInUpto)} − كاش خارج ${money(cashOutUpto)}${treasuryStart ? ` — من بداية النظام ${dmy(treasuryStart)}، ومفيش رصيد افتتاحي متسجل` : ' — مفيش رصيد افتتاحي متسجل، فالرقم حركة كاش مش عدّ الدرج'}`
           }
         />
         <Tile
@@ -446,7 +461,9 @@ export default async function CashPage({
             <div className="grow">
               {opening
                 ? `رصيد افتتاحي — بداية الحساب، والحركات اللي قبله مش بتتحسب`
-                : 'رصيد افتتاحي — مش متسجل'}
+                : treasuryStart
+                  ? `مفيش رصيد افتتاحي — الحساب بيبدأ من ${dmy(treasuryStart)} (أول حركة في النظام)، وأي حركة قبل التاريخ ده مش داخلة في الخزنة`
+                  : 'رصيد افتتاحي — مش متسجل'}
             </div>
             <Pill tone={opening ? 'ok' : 'mute'}>{opening ? money(opening.amount) : '—'}</Pill>
           </div>

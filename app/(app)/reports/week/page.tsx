@@ -234,7 +234,7 @@ export default async function WeekReportPage({
         <Tile label="المصاريف" value={money(totalExpenses)} note="مصاريف مسجلة" />
         <Tile label="الربح الإجمالي" value={money(gross)} note="المبيعات − تكلفة البضاعة" tone={gross >= 0 ? 'good' : 'bad'} />
         <Tile label="الصافي بعد المصاريف" value={money(net)} note="الربح الإجمالي − المصاريف" tone={net >= 0 ? 'good' : 'bad'} />
-        <Tile label="التحصيل من العملاء" value={money(collected)} note="دفعات مسجلة في الأسبوع" />
+        <Tile label="التحصيل من العملاء" value={money(collected)} note={rangeMode ? 'دفعات مسجلة في الفترة' : 'دفعات مسجلة في الأسبوع'} />
       </div>
 
       <Card title="الآجل في التقرير">

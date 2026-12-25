@@ -8,6 +8,14 @@ export function lineTotal(l: Pick<InvoiceLine, 'qty' | 'price' | 'total'>): numb
   return l.total !== null && l.total !== undefined ? Number(l.total) : r2(Number(l.qty) * Number(l.price));
 }
 
+/** طرق الدفع الحقيقية. أي «دفعة» بطريقة تانية (زي رصيد لصالحنا) هي تصحيح
+ *  رصيد مش فلوس اتحركت، فمش بتدخل في الخزنة ولا في تقارير النقدية. */
+export const PAY_METHODS = ['كاش', 'إنستاباي', 'فودافون كاش', 'تحويل بنكي', 'شيك'];
+
+export function isRealPayment(method: string | null | undefined): boolean {
+  return !!method && PAY_METHODS.includes(method);
+}
+
 export function invoiceTotal(inv: Pick<InvoiceRow, 'discount'>, lines: InvoiceLine[]): number {
   return r2(lines.reduce((s, l) => s + lineTotal(l), 0) - Number(inv.discount || 0));
 }

@@ -3,7 +3,7 @@ import { requireRole } from '@/lib/auth';
 import { addDays, dmy, fmt0, longDateAr, money, r2, todayCairo, weekdayAr } from '@/lib/format';
 import { loadExpenses, loadPackaging, loadParties, loadPayments, loadProducts, loadVans } from '@/lib/data';
 import { loadInvoicesWithLines } from '@/lib/data-extra';
-import { invoiceTotal, unitCostParts } from '@/lib/rules';
+import { invoiceTotal, isRealPayment, unitCostParts } from '@/lib/rules';
 import PrintButton from '@/components/PrintButton';
 import { Card, Empty, Pill, Tile } from '@/components/ui';
 
@@ -141,6 +141,7 @@ export default async function WeekReportPage({
 
   for (const p of payments) {
     if (!isCustomer(p.party_id)) continue;
+    if (!isRealPayment(p.method)) continue; // تصحيح رصيد مش فلوس
     const day = dayMap.get(p.date);
     if (day) day.collected = r2(day.collected + Number(p.amount || 0));
   }
@@ -155,7 +156,7 @@ export default async function WeekReportPage({
   const net = r2(gross - totalExpenses);
   const collected = r2(days.reduce((s, d) => s + d.collected, 0));
   const supplierPaid = r2(
-    payments.filter((p) => !isCustomer(p.party_id)).reduce((s, p) => s + Number(p.amount || 0), 0),
+    payments.filter((p) => !isCustomer(p.party_id) && isRealPayment(p.method)).reduce((s, p) => s + Number(p.amount || 0), 0),
   );
   // كاش فواتير بدون عميل: الفاتورة نفسها هي المصدر، مفيش سطر دفعة ليها
   const namelessCash = r2(

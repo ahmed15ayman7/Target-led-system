@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
 import { dmy, money, r2, todayCairo } from '@/lib/format';
 import { loadParties } from '@/lib/data';
+import { isRealPayment } from '@/lib/rules';
 import { Card, Empty, Pill, Tile } from '@/components/ui';
 import { cancelCashMove } from '@/app/actions';
 import CashOpeningEditor from '@/components/CashOpeningEditor';
@@ -143,6 +144,8 @@ export default async function CashPage({
     id: string; date: string; amount: number; method: string; reference: string | null;
     note: string | null; party_id: string | null; invoice_id: string | null;
   }[]) {
+    // تصحيح رصيد مش دفعة: مالوش طريقة دفع حقيقية، فمش حركة خزنة
+    if (!isRealPayment(p.method)) continue;
     const party = p.party_id ? partyById.get(p.party_id) : undefined;
     const isCustomer = party?.type === 'customer';
     const amount = Number(p.amount);

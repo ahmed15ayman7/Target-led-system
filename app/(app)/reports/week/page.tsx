@@ -204,7 +204,7 @@ export default async function WeekReportPage({
           <h2>{rangeMode ? 'تقرير الفترة' : 'تقرير الأسبوع'}</h2>
           {rangeMode ? (
             <p>
-              من {longDateAr(start)} إلى {longDateAr(end)} · {fmt0(spanDays)} يوم
+              من {longDateAr(start)} إلى {longDateAr(end)}
             </p>
           ) : (
             <p>من السبت {dmy(start)} إلى الجمعة {dmy(end)} · {longDateAr(start)} — {longDateAr(end)}</p>

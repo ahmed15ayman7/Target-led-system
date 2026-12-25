@@ -17,9 +17,8 @@ function weekStartOf(iso: string): string {
   return addDays(iso, -back);
 }
 
-/** سقف الآجل في التقرير: 500 جنيه للعميل الواحد. قاعدة عرض في التقرير ده بس —
- *  مفيش أي فاتورة أو دفعة أو حساب عميل بيتغير عشانها. الزيادة بتتعرض «مدفوع». */
-const CREDIT_CAP = 500;
+/** الآجل في التقرير بقى حقيقي زي ما النظام شايله: مفيش سقف ولا إعادة تصنيف.
+ *  (كان فيه سقف 500 للعميل، واتشال بقرار صاحب الشركة 25/12.) */
 
 export default async function WeekReportPage({
   searchParams,
@@ -167,27 +166,14 @@ export default async function WeekReportPage({
 
   invoiceRows.sort((a, b) => (a.date === b.date ? a.no.localeCompare(b.no) : a.date.localeCompare(b.date)));
 
-  // التقرير مش بيعرض آجل أكتر من 500 للعميل: الباقي فوق السقف بيتقري مدفوع،
-  // والسقف بيتوزع على فواتير العميل بالترتيب. البيانات نفسها ما بتتغيرش.
-  const capLeft = new Map<string, number>();
+  // الآجل زي ما هو في النظام: المفتوح على الفاتورة هو اللي بيتعرض، ومفيش سقف.
   for (const inv of invoiceRows) {
-    if (!inv.partyKey || inv.payType !== 'credit') {
-      inv.shownOpen = 0;
-      inv.shownPaid = inv.total;
-      continue;
-    }
-    const left = capLeft.get(inv.partyKey) ?? CREDIT_CAP;
-    const show = r2(Math.min(inv.open, left));
-    inv.shownOpen = show;
-    inv.shownPaid = r2(inv.total - show);
-    capLeft.set(inv.partyKey, r2(left - show));
+    inv.shownOpen = inv.open;
+    inv.shownPaid = inv.paid;
   }
 
   const credits = [...creditRows.values()]
-    .map((c) => {
-      const capped = r2(Math.min(c.credit, CREDIT_CAP));
-      return { ...c, capped, moved: r2(c.credit - capped) };
-    })
+    .map((c) => ({ ...c, capped: c.credit, moved: 0 }))
     .sort((a, b) => b.credit - a.credit);
   const creditShown = r2(credits.reduce((s, c) => s + c.capped, 0));
 
@@ -257,7 +243,7 @@ export default async function WeekReportPage({
                   <tr key={c.name}>
                     <td data-label="العميل">{c.name}</td>
                     <td data-label="فاتورة آجلة" className="n">{money(c.invoiced)}</td>
-                    <td data-label="مدفوع" className="n">{money(r2(c.invoiced - c.capped))}</td>
+                    <td data-label="مدفوع" className="n">{money(c.paid)}</td>
                     <td data-label="آجل" className="n"><b>{money(c.capped)}</b></td>
                   </tr>
                 ))}
@@ -266,7 +252,7 @@ export default async function WeekReportPage({
                 <tr>
                   <td data-label="العميل">الإجمالي</td>
                   <td className="n">{money(r2(credits.reduce((s, c) => s + c.invoiced, 0)))}</td>
-                  <td className="n">{money(r2(credits.reduce((s, c) => s + c.invoiced - c.capped, 0)))}</td>
+                  <td className="n">{money(r2(credits.reduce((s, c) => s + c.paid, 0)))}</td>
                   <td className="n">{money(creditShown)}</td>
                 </tr>
               </tfoot>

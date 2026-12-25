@@ -22,8 +22,10 @@ export function unitCostParts(
   if (!product) return { piece: null, carton: null, pack: null, unit: null, known: false };
   const box = product.box_id ? packaging.get(product.box_id) : undefined;
   const carton = product.carton_id ? packaging.get(product.carton_id) : undefined;
-  const piece = box && Number(box.price) > 0 ? Number(box.price) : null;
-  const cartonPrice = carton && Number(carton.price) > 0 ? Number(carton.price) : null;
+  // التغليف المسجّل بسعر صفر تغليف معروف: الصنف اللي بيتباع من غير علبة ولا
+  // كرتونة تكلفته سعر المصنع بس، مش «مجهولة».
+  const piece = box ? Number(box.price) : null;
+  const cartonPrice = carton ? Number(carton.price) : null;
   const perCarton = Number(product.per_carton || 1) || 1;
   if (piece === null || cartonPrice === null) {
     return { piece, carton: cartonPrice, pack: null, unit: null, known: false };

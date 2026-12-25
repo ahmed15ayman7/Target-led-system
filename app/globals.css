@@ -375,3 +375,8 @@ textarea.paste{min-height:150px;width:100%;border:1px solid var(--line);border-r
 /* قائمة الأسعار: eleven columns, so the cells breathe less to fit a laptop */
 table.prices td,table.prices th{padding-inline:7px}
 table.prices td .cell{width:68px}
+
+/* تقرير الفترة: تاريخين وزرار في نفس صف الأزرار */
+.range-form{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.range-form input[type=date]{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 10px;font:inherit;font-size:13px;color:var(--ink)}
+@media print{.range-form{display:none!important}}

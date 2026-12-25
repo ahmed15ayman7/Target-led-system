@@ -24,15 +24,19 @@ const CREDIT_CAP = 500;
 export default async function WeekReportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ week?: string }>;
+  searchParams: Promise<{ week?: string; from?: string; to?: string }>;
 }) {
   const auth = await requireRole(['owner', 'accountant']);
   const db = auth.db;
   const sp = await searchParams;
   const today = todayCairo();
   const anchor = sp.week && /^\d{4}-\d{2}-\d{2}$/.test(sp.week) ? sp.week : today;
-  const start = weekStartOf(anchor);
-  const end = addDays(start, 6);
+  // الفترة حرّة: من/إلى. من غيرهم الشاشة تقرأ أسبوع زي الأول.
+  const isIso = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const rangeMode = isIso(sp.from) && isIso(sp.to) && (sp.from as string) <= (sp.to as string);
+  const start = rangeMode ? (sp.from as string) : weekStartOf(anchor);
+  const end = rangeMode ? (sp.to as string) : addDays(start, 6);
+  const spanDays = Math.round((Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000) + 1;
 
   const [invoices, payments, expenses, parties, products, packaging, vans] = await Promise.all([
     loadInvoicesWithLines(db, { type: 'sale', from: start, to: end }),
@@ -188,20 +192,39 @@ export default async function WeekReportPage({
 
   const prevWeek = addDays(start, -7);
   const nextWeek = addDays(start, 7);
+  // في وضع الفترة، السابق/التالي يزحزح نفس عدد الأيام — مستمر من غير فراغ
+  const prevStart = rangeMode ? addDays(start, -spanDays) : prevWeek;
+  const nextStart = rangeMode ? addDays(start, spanDays) : nextWeek;
+  const rangeQuery = (s0: string) => `/reports/week?from=${s0}&to=${addDays(s0, spanDays - 1)}`;
 
   return (
     <>
       <div className="page-head">
         <div>
-          <h2>تقرير الأسبوع</h2>
-          <p>من السبت {dmy(start)} إلى الجمعة {dmy(end)} · {longDateAr(start)} — {longDateAr(end)}</p>
+          <h2>{rangeMode ? 'تقرير الفترة' : 'تقرير الأسبوع'}</h2>
+          {rangeMode ? (
+            <p>
+              من {longDateAr(start)} إلى {longDateAr(end)} · {fmt0(spanDays)} يوم
+            </p>
+          ) : (
+            <p>من السبت {dmy(start)} إلى الجمعة {dmy(end)} · {longDateAr(start)} — {longDateAr(end)}</p>
+          )}
         </div>
         <div className="actions no-print">
-          <Link className="btn sm" href={`/reports/week?week=${prevWeek}`}>الأسبوع اللي فات</Link>
-          {start !== weekStartOf(today) ? (
+          <Link className="btn sm" href={rangeMode ? rangeQuery(prevStart) : `/reports/week?week=${prevWeek}`}>
+            {rangeMode ? 'الفترة اللي فاتت' : 'الأسبوع اللي فات'}
+          </Link>
+          {rangeMode ? null : start !== weekStartOf(today) ? (
             <Link className="btn sm" href="/reports/week">الأسبوع الحالي</Link>
           ) : null}
-          <Link className="btn sm" href={`/reports/week?week=${nextWeek}`}>الأسبوع اللي بعده</Link>
+          <Link className="btn sm" href={rangeMode ? rangeQuery(nextStart) : `/reports/week?week=${nextWeek}`}>
+            {rangeMode ? 'الفترة اللي بعدها' : 'الأسبوع اللي بعده'}
+          </Link>
+          <form className="range-form" action="/reports/week" method="get">
+            <input type="date" name="from" defaultValue={start} aria-label="من تاريخ" />
+            <input type="date" name="to" defaultValue={end} aria-label="إلى تاريخ" />
+            <button className="btn sm" type="submit">اعرض الفترة</button>
+          </form>
           <PrintButton />
         </div>
       </div>
@@ -251,7 +274,7 @@ export default async function WeekReportPage({
         )}
       </Card>
 
-      <Card title="حركة الأسبوع يوم بيوم">
+      <Card title={rangeMode ? 'حركة الفترة يوم بيوم' : 'حركة الأسبوع يوم بيوم'}>
         <div className="tbl-wrap cards">
           <table>
             <thead>
@@ -407,7 +430,7 @@ export default async function WeekReportPage({
             <div className="grow"><b>صافي حركة النقدية في الأسبوع</b></div>
             <Pill tone="acc">{money(r2(collected + namelessCash - supplierPaid - totalExpenses))}</Pill>
           </div>
-          {costUnknown ? (
+          {costUnknown && !rangeMode ? (
             <div className="row">
               <div className="grow">فيه صنف تكلفته غير معروفة، فربحه محسوب بأقل تقدير</div>
               <Pill tone="warn">تنبيه</Pill>

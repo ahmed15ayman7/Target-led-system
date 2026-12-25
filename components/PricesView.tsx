@@ -315,7 +315,8 @@ export default function PricesView({
               const cartonId = p.carton_id && packaging[p.carton_id] ? p.carton_id : null;
               const box = boxId ? packValue(boxId) : null;
               const carton = cartonId ? packValue(cartonId) : null;
-              const known = box !== null && carton !== null && box > 0 && carton > 0;
+              // مربوط = معروف: الصنف اللي تغليفه مسجل بسعر صفر تكلفته سعر المصنع بس
+              const known = box !== null && carton !== null;
               const share = known ? box + carton / perCarton : null;
               const cost = share !== null ? factory + share : null;
               const profit = cost !== null ? wholesale - cost : null;
